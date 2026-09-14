@@ -19,6 +19,9 @@ network access.
 cmake --build build-release            # builds build-release/bin/ecapplog.app
 ```
 
+On Windows the tree is `build/` instead and `Taskfile.yml` wraps this — `task build`,
+`task run`, `task installer`. See *Packaging and release (Windows)* below.
+
 Use the existing `build-release` tree. It is the one configured for packaging:
 `ECAPPLOG_BUILD_INSTALLER=ON`, `ECAPPLOG_NOTARIZE=ON`, and the Developer ID signing
 identity. The other `build*` directories are scratch and gitignored.
@@ -173,6 +176,41 @@ creates the annotated `vX.Y.Z` tag, pushes it, and opens a **draft** GitHub rele
 DMG attached (`--publish` skips the draft; `--notes-file` supplies release notes, which past
 releases have used). Its confirmation prompt reads stdin, so from a non-interactive shell
 pass `-y` or it aborts.
+
+## Packaging and release (Windows)
+
+`Taskfile.yml` at the root wraps the whole chain; `task --list` shows everything.
+
+```sh
+task installer                         # configure, build, cpack -> build/ECAppLog-X.Y.Z-win64.exe
+task installer:verify                  # payload + version gate, publishes nothing
+task release                           # the above, then push, tag and draft a GitHub release
+```
+
+The Windows tree is `build/`, a **multi-config** Visual Studio generator, so `--config
+Release` on the build and `-C Release` on `cpack` are not optional: `install()` in
+`src/CMakeLists.txt` is `CONFIGURATIONS Release` and `DeployQt.cmake` installs the hardcoded
+`deployqt_Release/`, so a Debug package builds without complaint and contains nothing. The
+tasks always pass it.
+
+`scripts/release-win.ps1` is the counterpart to `release-mac.sh`, and gates on something
+different: not signing, but the payload being complete. An installer missing a `Qt5*.dll` or
+`platforms\qwindows.dll` runs perfectly on the machine that built it, which has Qt on PATH,
+and dies everywhere else with "no Qt platform plugin could be initialized". It also checks
+the version baked into the packaged exe, which silently drifted from the project version
+once. It confirms on stdin, so `task release` passes `-Yes` and asks for confirmation itself.
+
+**The built exe cannot be launched where it lands.** `windeployqt` stages the Qt runtime into
+`build/deployqt_Release/`, a sibling of `build/bin/Release/`, and `platforms\qwindows.dll`
+has to sit beside the exe — so `task run` copies the exe to the runtime, not the other way
+round, and deletes the copy afterwards. That delete matters beyond tidiness: `DeployQt.cmake`
+installs the *whole* of `deployqt_Release/` into the package's `bin`, so a leftover copy is a
+second, possibly stale `ecapplog.exe` competing for the same name in the next installer.
+`task installer` deletes one defensively in case `run` was killed.
+
+One PowerShell trap the tasks work around: `-ErrorAction SilentlyContinue` hides the error
+message but not the failure, so `powershell.exe` still exits 1 and Task stops. The deletes
+use `if (Test-Path ...)` instead.
 
 ## Architecture
 
