@@ -20,7 +20,7 @@ cmake --build build-release            # builds build-release/bin/ecapplog.app
 ```
 
 On Windows the tree is `build/` instead and `Taskfile.yml` wraps this — `task build`,
-`task run`, `task installer`. See *Packaging and release (Windows)* below.
+`task run`, `task setup`. See *Packaging and release (Windows)* below.
 
 Use the existing `build-release` tree. It is the one configured for packaging:
 `ECAPPLOG_BUILD_INSTALLER=ON`, `ECAPPLOG_NOTARIZE=ON`, and the Developer ID signing
@@ -182,8 +182,8 @@ pass `-y` or it aborts.
 `Taskfile.yml` at the root wraps the whole chain; `task --list` shows everything.
 
 ```sh
-task installer                         # configure, build, cpack -> build/ECAppLog-X.Y.Z-win64.exe
-task installer:verify                  # payload + version gate, publishes nothing
+task setup                             # configure, build, cpack -> build/ECAppLog-X.Y.Z-win64.exe
+task setup:verify                      # payload + version gate, publishes nothing
 task release                           # the above, then push, tag and draft a GitHub release
 ```
 
@@ -206,7 +206,7 @@ has to sit beside the exe — so `task run` copies the exe to the runtime, not t
 round, and deletes the copy afterwards. That delete matters beyond tidiness: `DeployQt.cmake`
 installs the *whole* of `deployqt_Release/` into the package's `bin`, so a leftover copy is a
 second, possibly stale `ecapplog.exe` competing for the same name in the next installer.
-`task installer` deletes one defensively in case `run` was killed.
+`task setup` deletes one defensively in case `run` was killed.
 
 One PowerShell trap the tasks work around: `-ErrorAction SilentlyContinue` hides the error
 message but not the failure, so `powershell.exe` still exits 1 and Task stops. The deletes

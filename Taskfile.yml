@@ -22,7 +22,7 @@ vars:
   # rather than grep/sed: Task's embedded shell interpreter supplies neither on Windows.
   VERSION:
     sh: powershell -NoProfile -Command "[regex]::Match((Get-Content -Raw CMakeLists.txt), 'project\(ECAppLog[^)]*VERSION ([0-9]+\.[0-9]+\.[0-9]+)\)').Groups[1].Value"
-  INSTALLER_EXE: '{{.BUILD_DIR}}/ECAppLog-{{.VERSION}}-win64.exe'
+  SETUP_EXE: '{{.BUILD_DIR}}/ECAppLog-{{.VERSION}}-win64.exe'
   DEPLOY_DIR: '{{.BUILD_DIR}}\deployqt_{{.CONFIG}}'
 
 tasks:
@@ -62,7 +62,7 @@ tasks:
     cmds:
       - cmake --build {{.BUILD_DIR}} --config {{.CONFIG}}
 
-  installer:
+  setup:
     desc: Builds the Windows setup executable into build/
     platforms: [windows]
     deps: [build]
@@ -75,28 +75,28 @@ tasks:
       # same destination name. `run` removes its own copy; this covers `run` being killed.
       - powershell -NoProfile -Command "if (Test-Path '{{.DEPLOY_DIR}}\ecapplog.exe') { Remove-Item '{{.DEPLOY_DIR}}\ecapplog.exe' -Force }"
       - cpack -C {{.CONFIG}} --config {{.BUILD_DIR}}/CPackConfig.cmake -B {{.BUILD_DIR}}
-      - 'echo Installer: {{.INSTALLER_EXE}}'
+      - 'echo Setup: {{.SETUP_EXE}}'
 
-  installer:verify:
-    desc: Checks the built installer's payload and version before it goes anywhere
+  setup:verify:
+    desc: Checks the built setup executable's payload and version before it goes anywhere
     platforms: [windows]
     cmds:
-      # Gates on the payload being complete, which is the Windows failure that hides: an
-      # installer missing a Qt5 DLL or platforms\qwindows.dll runs perfectly on the machine
-      # that built it, because that machine has Qt on PATH, and dies everywhere else.
+      # Gates on the payload being complete, which is the Windows failure that hides: a
+      # setup exe missing a Qt5 DLL or platforms\qwindows.dll runs perfectly on the
+      # machine that built it, because that machine has Qt on PATH, and dies everywhere else.
       - >-
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-win.ps1
         -BuildDir {{.BUILD_DIR}} -Version {{.VERSION}} -VerifyOnly
 
   release:
-    desc: 'Publishes the installer to GitHub Releases (draft; PUBLISH=1 to publish)'
+    desc: 'Publishes the setup executable to GitHub Releases (draft; PUBLISH=1 to publish)'
     platforms: [windows]
-    deps: [installer]
+    deps: [setup]
     # release-win.ps1 confirms on stdin, which Task cannot answer, so it is run with -Yes
     # and the confirmation happens here instead.
-    prompt: 'Push the branch, tag v{{.VERSION}} and attach {{.INSTALLER_EXE}} to a GitHub release. Continue?'
+    prompt: 'Push the branch, tag v{{.VERSION}} and attach {{.SETUP_EXE}} to a GitHub release. Continue?'
     cmds:
-      - task: installer:verify
+      - task: setup:verify
       - >-
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-win.ps1
         -BuildDir {{.BUILD_DIR}} -Version {{.VERSION}} -Yes
@@ -112,18 +112,18 @@ tasks:
       # sibling directory, and platforms\qwindows.dll has to sit beside the exe or Qt
       # aborts with "no Qt platform plugin could be initialized" - so the exe goes to the
       # runtime rather than the runtime to the exe. The finally is not tidiness: see the
-      # comment in `installer` for what a leftover copy does to the next package.
+      # comment in `setup` for what a leftover copy does to the next package.
       - >-
         powershell -NoProfile -ExecutionPolicy Bypass -Command
         "Copy-Item '{{.BUILD_DIR}}\bin\{{.CONFIG}}\ecapplog.exe' '{{.DEPLOY_DIR}}' -Force;
         try { Start-Process -FilePath '{{.DEPLOY_DIR}}\ecapplog.exe' -WorkingDirectory '{{.DEPLOY_DIR}}' -Wait }
         finally { if (Test-Path '{{.DEPLOY_DIR}}\ecapplog.exe') { Remove-Item '{{.DEPLOY_DIR}}\ecapplog.exe' -Force } }"
 
-  clean:installer:
-    desc: Removes the built installers and CPack staging, leaving the build tree
+  clean:setup:
+    desc: Removes the built setup executables and CPack staging, leaving the build tree
     platforms: [windows]
     cmds:
-      # So the next `task installer` cannot be judged by an artifact it did not produce.
+      # So the next `task setup` cannot be judged by an artifact it did not produce.
       - powershell -NoProfile -Command "if (Test-Path '{{.BUILD_DIR}}\ECAppLog-*-win64.exe') { Remove-Item '{{.BUILD_DIR}}\ECAppLog-*-win64.exe' -Force }"
       - powershell -NoProfile -Command "if (Test-Path '{{.BUILD_DIR}}\_CPack_Packages') { Remove-Item '{{.BUILD_DIR}}\_CPack_Packages' -Recurse -Force }"
 
