@@ -47,7 +47,7 @@ jobs:
       # and Linux.
       platforms: |
         windows: cmake/platform/windows/ src/platform/Platform_other.cpp src/resources/ecapplog.rc src/resources/ecapplog.ico src/resources/resources.h.in
-        macos: cmake/platform/macos/ src/platform/*_macos.* src/resources/ecapplog.icns cmake/modules/NotarizeMacPackage.cmake cmake/modules/PruneMacBundle.cmake cmake/modules/SignMacApplications.cmake
+        macos: cmake/platform/macos/ src/platform/*_macos.* src/resources/ecapplog.icns cmake/modules/NotarizeMacPackage.cmake cmake/modules/SignMacApplications.cmake
 
   build:
     needs: changes
@@ -56,15 +56,15 @@ jobs:
     with:
       full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
       platforms: ${{ needs.changes.outputs.platforms }}  # and one platform when its own code changed
-      # There are no tests, so this checks that every platform compiles and links. macos-15: Qt 5.15
-      # links the AGL framework, which later macOS SDKs no longer have.
+      # There are no tests, so this checks that every platform compiles and links. macos-15 is the
+      # image that the release builds on.
       matrix: >-
         [
           {"os": "ubuntu-26.04", "preset": "linux", "setup": "sh scripts/setup.sh"},
           {"os": "windows-2025", "preset": "windows-ninja", "setup": "pwsh -File scripts/setup.ps1"},
           {"os": "macos-15", "preset": "macos", "setup": "sh scripts/setup.sh"}
         ]
-      linux-packages: libgl1-mesa-dev libxcb1-dev ninja-build
+      linux-packages: libgl1-mesa-dev libxkbcommon-dev libxcb-cursor0 libxcb1-dev ninja-build
 
   # Fragments in changelog.d/; passes when the repository keeps none.
   changelog:
