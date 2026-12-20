@@ -6,9 +6,9 @@
 # the machine that built it and is blocked by Gatekeeper everywhere else, so a broken release
 # looks fine locally right up until someone else downloads it.
 #
-# Normally the release exists by the time this runs: pushing the tag makes .github/workflows/release.yml
-# publish it with the Windows installer, and this attaches the DMG to it. Without a release for the tag
-# it creates one, as a draft.
+# Normally .github/workflows/release.yml builds and publishes the DMG, and runs this with --verify-only
+# as its gate. By hand, this attaches a DMG to an existing release that has none, and without a release
+# for the tag it creates one, as a draft.
 #
 # Usually invoked as "make release" from the build directory.
 
