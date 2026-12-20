@@ -301,7 +301,7 @@ QTabWidget *MainWindow::createWindow()
 	connect(tabs, SIGNAL(tabCloseRequested(int)), this, SLOT(applicationTabClose(int)));
 	connect(tabs->tabBar(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(applicationTabBarContextMenu(const QPoint &)));
 
-	ads::CDockWidget* dockWindow = new ads::CDockWidget(QString("Window%1").arg(++_dockCount));
+	ads::CDockWidget* dockWindow = new ads::CDockWidget(_dockManager, QString("Window%1").arg(++_dockCount));
 	if (!_rootWindow) _rootWindow = dockWindow;
 	dockWindow->setWidget(tabs);
 	_dockManager->addDockWidget(ads::RightDockWidgetArea, dockWindow);

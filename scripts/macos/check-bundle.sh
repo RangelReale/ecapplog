@@ -3,9 +3,8 @@
 #
 #   sh scripts/macos/check-bundle.sh <app bundle>
 #
-# The machine that builds the package has Homebrew's Qt, so a library that macdeployqt missed still
-# loads there and is missing everywhere else. Starting the app proves nothing about that; reading the
-# paths does.
+# The machine that builds the package has Qt, so a library that macdeployqt missed still loads there
+# and is missing everywhere else. Starting the app proves nothing about that; reading the paths does.
 
 set -eu
 
@@ -66,8 +65,7 @@ if [ -s "$WORK/problems" ]; then
 fi
 echo "$(wc -l < "$WORK/files" | tr -d ' ') binaries, every library they load is in the bundle or in macOS"
 
-# The newest macOS that any piece was built for. Homebrew builds its libraries for the macOS they are
-# installed on, so this follows the runner image rather than CMAKE_OSX_DEPLOYMENT_TARGET.
+# The newest macOS that any piece was built for, which is the oldest one the README can promise.
 newest=$(while IFS= read -r file; do
     otool -l "$file" | awk '/LC_BUILD_VERSION/ { on = 1 } on && $1 == "minos" { print $2; on = 0 }'
 done < "$WORK/files" | sort -t. -k1,1n -k2,2n | tail -1)

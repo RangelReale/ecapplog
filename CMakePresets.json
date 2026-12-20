@@ -9,7 +9,7 @@
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/windows",
       "cacheVariables": {
-        "ECAPPLOG_QT_SUBDIR": "5.15.2/msvc2019_64",
+        "ECAPPLOG_QT_SUBDIR": "6.10.3/msvc2022_64",
         "ECAPPLOG_BUILD_INSTALLER": "ON",
         "ECAPPLOG_BUILD_CONSOLE_EXE": "ON"
       },
@@ -25,27 +25,24 @@
     },
     {
       "name": "macos",
-      "displayName": "macOS (Ninja, unsigned, for checking a change; releases use build-release)",
+      "displayName": "macOS universal (Ninja, unsigned, for checking a change)",
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build/macos",
       "cacheVariables": {
-        "ECAPPLOG_QT_SUBDIR": "5.15.2/clang_64",
-        "CMAKE_OSX_ARCHITECTURES": "x86_64"
+        "ECAPPLOG_QT_SUBDIR": "6.10.3/macos",
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64"
       },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
     },
     {
       "name": "macos-release",
-      "displayName": "macOS Apple Silicon (Ninja, Homebrew qt@5, signed ad hoc; the release workflow signs it)",
-      "generator": "Ninja Multi-Config",
+      "displayName": "macOS universal, packaged (Ninja, signed ad hoc; the release workflow signs it)",
+      "inherits": "macos",
       "binaryDir": "${sourceDir}/build/macos-release",
       "cacheVariables": {
-        "CMAKE_PREFIX_PATH": "/opt/homebrew/opt/qt@5",
-        "CMAKE_OSX_ARCHITECTURES": "arm64",
         "ECAPPLOG_BUILD_INSTALLER": "ON",
         "ECAPPLOG_MAC_SIGN_IDENTITY": "-"
-      },
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+      }
     },
     {
       "name": "linux",
@@ -53,7 +50,7 @@
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build/linux",
       "cacheVariables": {
-        "ECAPPLOG_QT_SUBDIR": "5.15.2/gcc_64",
+        "ECAPPLOG_QT_SUBDIR": "6.10.3/gcc_64",
         "ECAPPLOG_BUILD_INSTALLER": "ON"
       },
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }

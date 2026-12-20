@@ -50,6 +50,15 @@ tasks:
       # pulled in with FetchContent at configure time. --fresh because CMake caches the Qt it
       # found, so a changed QT_ROOT would otherwise be ignored.
       - cmake --fresh --preset {{.PRESET}}
+      - cmake -E touch {{.BUILD_DIR}}/configured.stamp
+    # Also configures again when the presets change, because a build tree keeps the Qt it was made
+    # with. Times rather than checksums: those live in a .task/ folder outside the build tree, and
+    # would call a deleted tree configured.
+    method: timestamp
+    sources:
+      - CMakePresets.json
+    generates:
+      - '{{.BUILD_DIR}}/configured.stamp'
     status:
       - test -f {{.BUILD_DIR}}/CMakeCache.txt
 
@@ -82,7 +91,7 @@ tasks:
     platforms: [windows]
     cmds:
       # Gates on the payload being complete, which is the Windows failure that hides: a
-      # setup exe missing a Qt5 DLL or platforms\qwindows.dll runs perfectly on the
+      # setup exe missing a Qt6 DLL or platforms\qwindows.dll runs perfectly on the
       # machine that built it, because that machine has Qt on PATH, and dies everywhere else.
       - >-
         powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-win.ps1

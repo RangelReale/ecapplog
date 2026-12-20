@@ -20,19 +20,21 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-find_package(Qt5Core REQUIRED)
+find_package(Qt6 COMPONENTS Core REQUIRED)
 
 # Retrieve the absolute path to qmake and then use that path to find
 # the windeployqt and macdeployqt binaries
-get_target_property(_qmake_executable Qt5::qmake IMPORTED_LOCATION)
+get_target_property(_qmake_executable Qt6::qmake IMPORTED_LOCATION)
 get_filename_component(_qt_bin_dir "${_qmake_executable}" DIRECTORY)
 
-find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${_qt_bin_dir}")
+# Only the Qt that the build uses: another version's tool on the PATH would stage another version's
+# libraries.
+find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS "${_qt_bin_dir}" NO_DEFAULT_PATH)
 if(WIN32 AND NOT WINDEPLOYQT_EXECUTABLE)
     message(FATAL_ERROR "windeployqt not found")
 endif()
 
-find_program(MACDEPLOYQT_EXECUTABLE macdeployqt HINTS "${_qt_bin_dir}")
+find_program(MACDEPLOYQT_EXECUTABLE macdeployqt HINTS "${_qt_bin_dir}" NO_DEFAULT_PATH)
 if(APPLE AND NOT MACDEPLOYQT_EXECUTABLE)
     message(FATAL_ERROR "macdeployqt not found")
 endif()
@@ -42,15 +44,37 @@ endif()
 # target after being built as well as including them in final installation
 function(windeployqt target)
 
+    # windeployqt adds files and never removes one, and the whole staging folder goes into the
+    # installer, so a build tree that changes its Qt would package both of them. Dropped at configure
+    # time, because that is when the Qt of a tree changes.
+    set(_staged_qt "")
+    if(EXISTS "${PROJECT_BINARY_DIR}/deployqt_version.txt")
+        file(READ "${PROJECT_BINARY_DIR}/deployqt_version.txt" _staged_qt)
+    endif()
+    if(NOT _staged_qt STREQUAL Qt6_VERSION)
+        file(GLOB _staged_dirs "${PROJECT_BINARY_DIR}/deployqt_*")
+        if(_staged_dirs)
+            file(REMOVE_RECURSE ${_staged_dirs})
+        endif()
+        file(WRITE "${PROJECT_BINARY_DIR}/deployqt_version.txt" "${Qt6_VERSION}")
+    endif()
+
     # Run windeployqt immediately after build
     # Deploy all files in a deployqt sub directory so that we can copy it with
     # install() below
     # --no-compiler-runtime because windeployqt otherwise stages vc_redist.x64.exe whenever it runs
     # in a developer prompt, as it does in CI: 24 MB that nothing in the installer ever starts.
+    # The Direct3D shader compilers and the software OpenGL serve Qt Quick, which is not used here,
+    # and there are no translations to load. Svg is named because only the docking system's icons need
+    # it, through a plugin, and windeployqt looks at what the executable links.
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E
             env PATH="${_qt_bin_dir}" "${WINDEPLOYQT_EXECUTABLE}"
+                --svg
                 --no-opengl-sw
+                --no-system-d3d-compiler
+                --no-system-dxc-compiler
+                --no-translations
                 --no-compiler-runtime
                 \"$<TARGET_FILE:${target}>\"
                 --dir ${PROJECT_BINARY_DIR}/deployqt_$<CONFIG>
@@ -64,6 +88,14 @@ function(windeployqt target)
         DIRECTORY ${PROJECT_BINARY_DIR}/deployqt_Release/
         DESTINATION bin
         COMPONENT Main
+        # Everything the Qt folder holds that fits the modules gets staged, so a Qt folder shared with
+        # other projects would put their image formats, and Qt6Pdf with them, into this installer.
+        # The only pictures here are PNG, which QtGui reads itself, and the docking system's SVG.
+        # windeployqt copies these even when --exclude-plugins names them.
+        REGEX "/imageformats/q(gif|icns|ico|jpeg|pdf|tga|tiff|wbmp|webp)\\.dll$" EXCLUDE
+        PATTERN "Qt6Pdf.dll" EXCLUDE
+        # Windows' own, copied from the machine that builds; every Windows that Qt 6 runs on has one.
+        PATTERN "icuuc.dll" EXCLUDE
     )
 endfunction()
 
@@ -95,10 +127,6 @@ function(macdeployqt target)
         "$<TARGET_BUNDLE_DIR:${target}>"
         -always-overwrite
         "${_sign_option}"
-        COMMAND "${CMAKE_COMMAND}"
-        "-DBUNDLE=$<TARGET_BUNDLE_DIR:${target}>"
-        "-DSIGN_IDENTITY=${ECAPPLOG_MAC_SIGN_IDENTITY}"
-        -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/PruneMacBundle.cmake"
         VERBATIM
         COMMENT "Deploying Qt and signing..."
     )

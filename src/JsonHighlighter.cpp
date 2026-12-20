@@ -47,8 +47,8 @@ namespace
 JsonHighlighter::JsonHighlighter(QTextDocument *document, const QPalette &palette) :
 	QSyntaxHighlighter(document)
 {
-	// Two palettes rather than fixed colours: the app forces the Fusion style on macOS and
-	// otherwise follows the system one, so the editor background can be either. #A31515 on a
+	// Two palettes rather than fixed colours: the app follows the system's light or dark
+	// appearance, so the editor background can be either. #A31515 on a
 	// dark base is unreadable, and #CE9178 on a white one is washed out.
 	const bool dark = palette.color(QPalette::Base).lightness() < 128;
 

@@ -6,7 +6,7 @@
 .DESCRIPTION
     The counterpart to scripts/release-mac.sh. Where the macOS script gates on signing and
     notarization, this one gates on the payload being complete, because that is the Windows
-    equivalent failure: an installer missing platforms\qwindows.dll or a Qt5*.dll runs perfectly on
+    equivalent failure: an installer missing platforms\qwindows.dll or a Qt6*.dll runs perfectly on
     the machine that built it - which has Qt on PATH - and dies on every clean machine with "This
     application failed to start because no Qt platform plugin could be initialized". A broken
     release looks fine locally right up until someone else downloads it.
@@ -165,11 +165,13 @@ Info 'checking payload contents'
 # System32, so an installer without it only fails for other people. 1.5.1 shipped that way.
 $required = @(
     'ecapplog.exe'
-    'Qt5Core.dll'
-    'Qt5Gui.dll'
-    'Qt5Widgets.dll'
-    'Qt5Network.dll'
+    'Qt6Core.dll'
+    'Qt6Gui.dll'
+    'Qt6Widgets.dll'
+    'Qt6Network.dll'
+    'Qt6Svg.dll'
     'platforms\qwindows.dll'
+    'iconengines\qsvgicon.dll'
     'MSVCP140.dll'
     'MSVCP140_1.dll'
     'VCRUNTIME140.dll'

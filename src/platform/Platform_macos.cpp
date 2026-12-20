@@ -41,7 +41,7 @@ void orderShortcuts(QList<QKeySequence> &shortcuts)
 {
 	std::stable_partition(shortcuts.begin(), shortcuts.end(), [](const QKeySequence &shortcut) {
 		// Qt::ControlModifier is the Command key here, so this picks the native sequence
-		return shortcut.count() > 0 && (shortcut[0] & Qt::ControlModifier);
+		return shortcut.count() > 0 && (shortcut[0].keyboardModifiers() & Qt::ControlModifier);
 	});
 }
 

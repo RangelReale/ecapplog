@@ -1,7 +1,4 @@
 # Included by src/CMakeLists.txt after its targets: paths are relative to src/.
-# Hack for QtDebus dependency not being added in installer
-target_link_libraries(ecapplog ecapploglib Qt5::DBus)
-
 install(TARGETS ecapplog BUNDLE DESTINATION . RUNTIME DESTINATION bin CONFIGURATIONS Release COMPONENT Main)
 set_source_files_properties(resources/ecapplog.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 # The Finder, the Dock and the disk image show the bundle's file name, not CFBundleName, so the bundle

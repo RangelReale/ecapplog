@@ -30,7 +30,7 @@ set(SRCS
 )
 
 set(EXE_SRCS resources/ecapplog.qrc)
-set(LIB_LINK qtadvanceddocking)
+set(LIB_LINK ads::qtadvanceddocking)
 
 # Here and not in cmake/platform/windows on purpose: this is the one generated header portable code reads,
 # so it has to exist on every platform. resources/resources.h.in is not a substitute - it is only
@@ -47,7 +47,7 @@ endif()
 include("${ECAPPLOG_PLATFORM_DIR}/App.cmake")
 
 add_library(ecapploglib STATIC ${SRCS})
-target_link_libraries(ecapploglib Qt5::Widgets Qt5::Network qtadvanceddocking)
+target_link_libraries(ecapploglib Qt6::Widgets Qt6::Network ads::qtadvanceddocking)
 target_compile_features(ecapploglib PRIVATE cxx_std_17)
 # PUBLIC rather than PRIVATE so that AppInfo.h is reachable from main.cpp, which is compiled into
 # the executable targets and not into this library. Both of them link ecapploglib, so the usage
@@ -60,7 +60,7 @@ endif()
 
 if (ECAPPLOG_BUILD_CONSOLE_EXE)
 	# Executable: console
-	add_executable(ecapplog_console
+	qt_add_executable(ecapplog_console
 		main.cpp
 		${EXE_SRCS}
 	)
@@ -79,11 +79,11 @@ if (ECAPPLOG_BUILD_CONSOLE_EXE)
         )
     endif()
 
-	target_link_libraries(ecapplog_console ecapploglib Qt5::Widgets Qt5::Network ${LIB_LINK})
+	target_link_libraries(ecapplog_console PRIVATE ecapploglib Qt6::Widgets Qt6::Network Qt6::Svg ${LIB_LINK})
 endif()
 
 # Executable: main
-add_executable(ecapplog WIN32 MACOSX_BUNDLE
+qt_add_executable(ecapplog WIN32 MACOSX_BUNDLE
 	main.cpp
 	${EXE_SRCS}
 )
@@ -103,7 +103,10 @@ if(ECAPPLOG_DISABLE_XCODE_CODESIGNING)
         XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY ""
     )
 endif()
-target_link_libraries(ecapplog ecapploglib Qt5::Widgets Qt5::Network ${LIB_LINK})
+# Svg for the docking system's buttons, whose icons are SVG files that Qt loads through a plugin. No
+# code here calls it, so it is named for macdeployqt, which takes the plugin along only when the
+# application links the module; DeployQt.cmake tells windeployqt the same.
+target_link_libraries(ecapplog PRIVATE ecapploglib Qt6::Widgets Qt6::Network Qt6::Svg ${LIB_LINK})
 
 # Install rules, and with ECAPPLOG_BUILD_INSTALLER the Qt runtime.
 include("${ECAPPLOG_PLATFORM_DIR}/Install.cmake")

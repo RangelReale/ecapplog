@@ -1,6 +1,7 @@
 #include "Data.h"
 
 #include <QJsonArray>
+#include <QTimeZone>
 
 Data::Data() : _applicationlist(), _filterlist(), _filtercount(0), _groupCategories(false), _paused(false)
 {
@@ -42,7 +43,7 @@ void Data::log(const QString &appName, const QJsonObject &jsonData)
 		// parse time
 		QDateTime jsontime = QDateTime::fromString(f_time, "yyyy-MM-ddThh:mm:ss.zzz");
 		if (jsontime.isValid()) {
-            jsontime.setTimeSpec(Qt::UTC);
+            jsontime.setTimeZone(QTimeZone::UTC);
             time = jsontime;
         }
 	}

@@ -6,15 +6,16 @@
 
 $ErrorActionPreference = 'Stop'
 
-$QtVersion = '5.15.2'
-$QtArch = 'win64_msvc2019_64'
-$QtArchDir = 'msvc2019_64'
+$QtVersion = '6.10.3'
+$QtArch = 'win64_msvc2022_64'
+$QtArchDir = 'msvc2022_64'
 
 $Root = Split-Path -Parent $PSScriptRoot
 $QtRoot = if ($env:QT_ROOT) { $env:QT_ROOT } else { Join-Path $Root '.qt' }
 $QtDir = Join-Path $QtRoot "$QtVersion\$QtArchDir"
 
-if ((Test-Path (Join-Path $QtDir 'lib\cmake\Qt5Widgets')) -and
+if ((Test-Path (Join-Path $QtDir 'lib\cmake\Qt6Widgets')) -and
+    (Test-Path (Join-Path $QtDir 'lib\cmake\Qt6Svg')) -and
     (Test-Path (Join-Path $QtDir 'bin\windeployqt.exe'))) {
     Write-Host "Qt $QtVersion already installed at $QtDir"
     exit 0
@@ -24,10 +25,9 @@ if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) {
     Write-Error 'uv is required. Install it from https://docs.astral.sh/uv/ and run this script again.'
 }
 
-# Beyond qtbase, these are what windeployqt stages into the installer: itself (qttools), the svg,
-# webp, tga, tiff, wbmp and icns plugins, the translations, and the shader compiler ANGLE loads.
+# qtbase holds windeployqt too, and qtsvg draws the docking system's icons.
 & uvx --from aqtinstall aqt install-qt windows desktop $QtVersion $QtArch -O $QtRoot `
-    --archives qtbase qttools qtsvg qtimageformats qttranslations d3dcompiler_47
+    --archives qtbase qtsvg
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Qt $QtVersion installed at $QtDir"
