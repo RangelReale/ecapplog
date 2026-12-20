@@ -75,6 +75,13 @@ function(macdeployqt target)
             "ECAPPLOG_MAC_SIGN_IDENTITY is required when ECAPPLOG_BUILD_INSTALLER is ON.\n"
             "List identities with: security find-identity -v -p codesigning")
     endif()
+    # "-" signs ad hoc, as the release workflow's build job does: the job that holds the certificate
+    # signs everything again. No hardened runtime there, see scripts/macos/sign.sh.
+    if(ECAPPLOG_MAC_SIGN_IDENTITY STREQUAL "-")
+        set(_sign_option "-codesign=-")
+    else()
+        set(_sign_option "-sign-for-notarization=${ECAPPLOG_MAC_SIGN_IDENTITY}")
+    endif()
     # -sign-for-notarization implies -codesign, -hardened-runtime and -timestamp, and applies
     # them inside-out over every bundled framework and plugin. Hardened runtime is mandatory
     # for the notary service to accept the submission.
@@ -87,13 +94,13 @@ function(macdeployqt target)
         COMMAND "${MACDEPLOYQT_EXECUTABLE}"
         "$<TARGET_BUNDLE_DIR:${target}>"
         -always-overwrite
-        "-sign-for-notarization=${ECAPPLOG_MAC_SIGN_IDENTITY}"
+        "${_sign_option}"
         COMMAND "${CMAKE_COMMAND}"
         "-DBUNDLE=$<TARGET_BUNDLE_DIR:${target}>"
         "-DSIGN_IDENTITY=${ECAPPLOG_MAC_SIGN_IDENTITY}"
         -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/PruneMacBundle.cmake"
         VERBATIM
-        COMMENT "Deploying Qt and signing for notarization..."
+        COMMENT "Deploying Qt and signing..."
     )
 endfunction()
 

@@ -22,10 +22,11 @@ network access.
 | run | `task run` | `open build-release/bin/ecapplog.app` |
 | package | `task setup`, `task setup:verify` | `cd build-release && cpack` |
 
-The presets in `CMakePresets.json` (`windows`, `windows-ninja`, `macos`, `linux`) build into
+The presets in `CMakePresets.json` (`windows`, `windows-ninja`, `macos`, `macos-release`, `linux`) build into
 `build/<preset>` against a Qt 5.15.2 that `scripts/setup.*` downloads into `$QT_ROOT` or `.qt/`.
 CI uses them, and `task` uses `windows`. The `macos` one is an unsigned Intel build for checking a
-change, because Qt never published an Apple Silicon 5.15; releases come from `build-release`.
+change, because Qt never published an Apple Silicon 5.15; `macos-release` is the Apple Silicon one
+that the release workflow packages.
 
 ## Build and run
 
@@ -182,14 +183,36 @@ afterwards. Not a failure.
 
 `/personal-rules:release` raises the version, merges the fragments of `changelog.d/` into
 `CHANGELOG.md`, and pushes the tag. `.github/workflows/release.yml` then runs the full CI, builds
-and verifies the Windows installer, and publishes the GitHub release. The macOS package is added by
-hand, since the Developer ID never leaves the Mac: check out the tag there, rebuild, run `cpack`,
-and `scripts/release-mac.sh` attaches the DMG to the release.
+and verifies the Windows installer, builds, signs and notarizes the macOS DMG, and publishes the
+GitHub release with both. `gh workflow run release.yml --ref <branch>` makes the packages as
+artifacts and publishes nothing; that DMG is signed ad hoc and named `-unsigned`.
+
+Two jobs make the DMG. `build-macos` uses the preset `macos-release` and Homebrew's `qt@5`, the only
+Apple Silicon build of 5.15 there is (Homebrew disables that formula on 2027-05-19), and holds no
+secrets. `sign-macos` gets the finished app and runs only `scripts/macos/*.sh`, **never anything the
+build made**: it can read the secrets, and that is what keeps a bad dependency away from the
+certificate. Homebrew's libraries are built for the macOS of the runner, so the runner image is what
+decides the oldest macOS the README can promise; `check-bundle.sh` prints it. The secrets live in the
+GitHub environment `release`, which admits only `v*` tags:
+
+| Secret | Holds |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12` | the Developer ID Application certificate with its private key, a `.p12` in base64 |
+| `MACOS_CERTIFICATE_PASSWORD` | the password of the `.p12` |
+| `NOTARY_API_KEY` | the App Store Connect API key, the contents of the `.p8` |
+| `NOTARY_API_KEY_ID` | the key's id |
+| `NOTARY_API_ISSUER` | the key's issuer id |
+
+A release without them fails instead of publishing a DMG that opens nowhere: add them and re-run the
+failed jobs.
 
 `master` takes changes only through pull requests, so the release scripts' own push of the branch
 and tag is for a release made without the workflow.
 
 ## Packaging and release (macOS)
+
+The release workflow does this; by hand it is for trying a package, or for a release whose workflow
+cannot run.
 
 ```sh
 cd build-release && cpack              # signed, notarized, stapled DMG

@@ -4,7 +4,7 @@
 # into .qt/ at the repository root. Requires uv (https://docs.astral.sh/uv/).
 #
 # The macOS Qt is Intel-only: no Apple Silicon build of 5.15 was ever published. It serves to check
-# a change; the released Apple Silicon package is built in build-release, against a Qt of its own.
+# a change; the released Apple Silicon package is built against Homebrew's qt@5 (preset macos-release).
 #
 # Keep the version the same here, in setup.ps1 and in CMakePresets.json.
 

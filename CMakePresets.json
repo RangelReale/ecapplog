@@ -35,6 +35,19 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
     },
     {
+      "name": "macos-release",
+      "displayName": "macOS Apple Silicon (Ninja, Homebrew qt@5, signed ad hoc; the release workflow signs it)",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build/macos-release",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "/opt/homebrew/opt/qt@5",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "ECAPPLOG_BUILD_INSTALLER": "ON",
+        "ECAPPLOG_MAC_SIGN_IDENTITY": "-"
+      },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+    },
+    {
       "name": "linux",
       "displayName": "Linux (Ninja)",
       "generator": "Ninja Multi-Config",
@@ -50,6 +63,7 @@
     { "name": "windows", "configurePreset": "windows", "configuration": "Release" },
     { "name": "windows-ninja", "configurePreset": "windows-ninja", "configuration": "Release" },
     { "name": "macos", "configurePreset": "macos", "configuration": "Release" },
+    { "name": "macos-release", "configurePreset": "macos-release", "configuration": "Release" },
     { "name": "linux", "configurePreset": "linux", "configuration": "Release" }
   ],
   "testPresets": [

@@ -39,7 +39,7 @@ jobs:
       version-files: CMakeLists.txt
       # doc/ is screenshots; the icon generators and the release scripts run by hand or in the
       # release, never in a build; CI does not use the Taskfile.
-      ignore: doc/ scripts/icon/ scripts/generate-icons.sh scripts/release-mac.sh scripts/release-win.ps1 Taskfile.yml
+      ignore: doc/ scripts/icon/ scripts/generate-icons.sh scripts/release-mac.sh scripts/release-win.ps1 scripts/macos/ Taskfile.yml
       # The setup scripts pin the Qt version, and DeployQt.cmake holds both deployment tools.
       full-paths: scripts/setup.sh scripts/setup.ps1 cmake/modules/DeployQt.cmake
       # Code only one platform compiles: changing it also runs that platform on a pull request.

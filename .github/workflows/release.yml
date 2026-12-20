@@ -1,16 +1,19 @@
 # Written for this repository (`custom` in .github/personal-rules.yml), because the installer's
-# payload is verified before it is published, and the macOS package is not built here.
+# payload is verified before it is published, and the macOS package is signed and notarized.
 name: Release
 
 # Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, runs the full CI, builds the
-# Windows installer and publishes the GitHub release. The signed and notarized macOS package needs
-# a Developer ID that stays on the Mac: build it there, and scripts/release-mac.sh attaches it to
-# the release. To redo a failed run, re-run its failed jobs.
+# Windows installer and the signed and notarized macOS disk image, and publishes the GitHub release
+# with both. To redo a failed run, re-run its failed jobs.
+#
+# Started by hand on any branch, it makes both packages as artifacts and publishes nothing; the disk
+# image is then signed ad hoc, because only a version tag reaches the signing secrets.
 run-name: Release ${{ github.ref_name }}
 
 on:
   push:
     tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +25,7 @@ concurrency:
 jobs:
   # The tag is on master and matches project(VERSION) in CMakeLists.txt.
   check:
+    if: github.event_name == 'push'
     uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.15.0
     with:
       version-files: CMakeLists.txt
@@ -33,6 +37,7 @@ jobs:
 
   windows:
     needs: check
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.check.result == 'success') }}
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -103,8 +108,191 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # The app for Apple Silicon, signed ad hoc. No secret is in reach of this job, which runs code from
+  # Homebrew, GitHub and this repository. macos-15: Qt 5.15 links the AGL framework, which later
+  # macOS SDKs no longer have, and Homebrew's libraries are built for the macOS of the runner, so a
+  # newer image would also narrow which Macs the package was built for.
+  build-macos:
+    needs: check
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.check.result == 'success') }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Qt never published an Apple Silicon build of 5.15, so this one is Homebrew's.
+      - name: Install Qt and Ninja
+        run: |
+          brew install qt@5
+          command -v ninja || brew install ninja
+          brew list --versions qt@5
+
+      - name: Configure
+        run: cmake --preset macos-release
+
+      - name: Build
+        run: cmake --build --preset macos-release
+
+      - name: Install, sign ad hoc and check
+        run: |
+          cmake --install build/macos-release --config Release --prefix "$PWD/stage"
+          sh scripts/macos/sign.sh stage/ecapplog.app -
+          sh scripts/macos/check-bundle.sh stage/ecapplog.app
+
+      - name: Start the app
+        timeout-minutes: 3
+        run: |
+          stage/ecapplog.app/Contents/MacOS/ecapplog &
+          app=$!
+          until nc -z 127.0.0.1 13991; do
+            kill -0 "$app" || { echo "::error::The app ended before it listened on its port."; exit 1; }
+            sleep 1
+          done
+          kill "$app"
+
+      # A zip would lose the symbolic links inside the frameworks. Not named release-*: publish
+      # attaches those.
+      - name: Pack the app
+        run: tar -cf ecapplog-app.tar -C stage ecapplog.app
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-app
+          path: ecapplog-app.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  # Signs, packages and notarizes the app. It runs only the scripts of this repository, nothing the
+  # build made, and reads no cache, so the build cannot reach the certificate. The environment
+  # `release` holds the secrets and admits only version tags; a run started by hand signs ad hoc.
+  sign-macos:
+    needs: [check, build-macos]
+    if: ${{ !cancelled() && needs.build-macos.result == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: ${{ github.event_name == 'push' && 'release' || '' }}
+    steps:
+      # Pinned to commits, because this job holds the signing secrets.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      # An unnotarized disk image is blocked on every Mac but the one that made it, so a release
+      # without the secrets stops here. Add them and re-run the failed jobs.
+      - name: Choose how to sign
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD != '' }}
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY != '' }}
+          NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID != '' }}
+          NOTARY_API_ISSUER: ${{ secrets.NOTARY_API_ISSUER != '' }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != push ]; then
+            echo "SIGNING=ad-hoc" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          missing=0
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD \
+              NOTARY_API_KEY NOTARY_API_KEY_ID NOTARY_API_ISSUER; do
+            if [ "${!name}" != true ]; then
+              echo "::error::The environment release has no secret $name."
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
+          echo "SIGNING=developer-id" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-app
+          path: app
+
+      - name: Unpack the app and check its version
+        env:
+          TAG_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          tar -xf app/ecapplog-app.tar -C app
+          version=$(plutil -extract CFBundleShortVersionString raw app/ecapplog.app/Contents/Info.plist)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The app's version is '$version'"
+            exit 1
+          fi
+          if [ "$SIGNING" = developer-id ] && [ "$version" != "${TAG_VERSION%%-*}" ]; then
+            echo "::error::The app's version is $version, the tag's is $TAG_VERSION"
+            exit 1
+          fi
+          suffix=
+          [ "$SIGNING" = developer-id ] || suffix=-unsigned
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "DMG=ECAppLog-$version-macOS-arm64$suffix.dmg" >> "$GITHUB_ENV"
+
+      # A keychain of its own, with a random password, holds the certificate for this job only.
+      - name: Import the signing certificate
+        if: env.SIGNING == 'developer-id'
+        env:
+          CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(openssl rand -base64 24)
+          echo "::add-mask::$keychain_password"
+          umask 077
+          echo "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
+            -k "$keychain_password" "$keychain" > /dev/null
+          # Each keychain of the list is a word of its own.
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" \
+            $(security list-keychains -d user | tr -d '"')
+
+      - name: Sign the app and make the disk image
+        run: |
+          identity=-
+          [ "$SIGNING" != developer-id ] || identity="Developer ID Application"
+          sh scripts/macos/sign.sh app/ecapplog.app "$identity"
+          sh scripts/macos/package.sh app/ecapplog.app "$DMG"
+
+      - name: Notarize the disk image
+        if: env.SIGNING == 'developer-id'
+        env:
+          NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+          NOTARY_KEY_FILE: ${{ runner.temp }}/notary.p8
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
+        run: |
+          umask 077
+          printf '%s\n' "$NOTARY_API_KEY" > "$NOTARY_KEY_FILE"
+          sh scripts/macos/notarize.sh "$DMG" "Developer ID Application"
+
+      # The same gate as a release made on a Mac.
+      - name: Verify the signature, the ticket and Gatekeeper's verdict
+        if: env.SIGNING == 'developer-id'
+        run: scripts/release-mac.sh --dmg "$DMG" --version "$VERSION" --verify-only
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: ${{ env.DMG }}
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Remove the signing keychain and key
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
+
   publish:
-    needs: [check, ci, windows]
+    needs: [check, ci, windows, sign-macos]
     permissions:
       contents: write
     uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.15.0
