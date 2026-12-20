@@ -12,7 +12,7 @@ if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
-project(ECAppLog LANGUAGES CXX VERSION 1.5.3)
+project(ECAppLog LANGUAGES CXX VERSION 1.6.0)
 
 #
 # Basic cofiguration
