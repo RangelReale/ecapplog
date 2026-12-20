@@ -7,6 +7,28 @@ All notable changes to this project are documented here. The format follows
 Versions up to 1.5.1 are described in the
 [GitHub releases](https://github.com/RangelReale/ecapplog/releases).
 
+## [1.6.0] - 2026-12-20
+
+### Added
+
+- The Mac package now runs on Intel Macs too, and on macOS 13 (Ventura) or later.
+- On the Mac, a toolbar in the title bar holds grouping, new window, new filter, Find, highlight, pause and clear.
+- Dark mode: on Windows, ECAppLog now follows the system's light or dark mode, and log colors that would be hard to read on a dark background are lightened.
+
+### Changed
+
+- On the Mac, ECAppLog now has the native look, with flat tabs, and starts with the system's font size instead of 16 points. A size picked in `View -> Font size` is kept.
+- On the Mac, a dialog stays on top of its window, so another app's window cannot come between them.
+- ECAppLog now uses Qt 6.
+
+### Removed
+
+- Windows versions before Windows 10 version 1809 are no longer supported.
+
+### Fixed
+
+- Updating with the Windows installer now removes the files of the installed version first, instead of leaving unused ones behind.
+
 ## [1.5.3] - 2026-12-20
 
 ### Changed
