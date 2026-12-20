@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A networked logging GUI: a Qt 6 Widgets / C++17 desktop application that listens on TCP
+A networked logging GUI: a Qt 6 Widgets / C++20 desktop application that listens on TCP
 `localhost:13991` and displays log entries pushed to it by other programs. Cross-platform
 (Windows, macOS, Linux); macOS is the platform it is developed and released on here.
 
 The wire protocol is length-prefixed binary frames with JSON payloads, documented in
 `README.md` under Protocol. Docking is provided by Qt Advanced Docking System, fetched at
 configure time via `FetchContent` (tag v5.1.1) — the first configure of a build tree needs
-network access.
+network access. The update check comes the same way, from
+[personal-ai-shared](https://github.com/RangelReale/personal-ai-shared) (tag v0.3.0).
 
 ## Commands
 
@@ -186,8 +187,9 @@ re-runs macdeployqt's signing step.
 `/personal-rules:release` raises the version, merges the fragments of `changelog.d/` into
 `CHANGELOG.md`, and pushes the tag. `.github/workflows/release.yml` then runs the full CI, builds
 and verifies the Windows installer, builds, signs and notarizes the macOS DMG, and publishes the
-GitHub release with both. `gh workflow run release.yml --ref <branch>` makes the packages as
-artifacts and publishes nothing; that DMG is signed ad hoc and named `-unsigned`.
+GitHub release with both, and with the `update.json` that the update check reads. `gh workflow run
+release.yml --ref <branch>` makes the packages as artifacts and publishes nothing; that DMG is
+signed ad hoc and named `-unsigned`.
 
 Two jobs make the DMG. `build-macos` uses the preset `macos-release` and holds no secrets. `sign-macos` gets the finished app and runs only `scripts/macos/*.sh`, **never anything the
 build made**: it can read the secrets, and that is what keeps a bad dependency away from the
@@ -389,8 +391,22 @@ density rather than narrating what a line does.
 
 Menu text uses `&` mnemonics, so a literal `&` in dynamic text must be doubled (see
 `refreshHighlightMenu`). Settings go through `QSettings` under `com.rangelreale.ECAppLog`,
-and only `group_categories`, `font_size` and `log_columns` (the shared log column layout, as
-`QHeaderView::saveState` writes it) are persisted.
+and only `group_categories`, `font_size`, `log_columns` (the shared log column layout, as
+`QHeaderView::saveState` writes it) and the three `update_*` keys of `UpdateNotifier` are persisted.
+
+### The update check
+
+`UpdateNotifier` tells the user of a newer release, from the `update.json` that `release.yml` attaches
+(`update-manifest`). The rules are `shared::update_check`, whose contract and tests are in
+personal-ai-shared; change them there. What is here is the settings and the notice.
+
+**Automatic checks are off until the user turns them on** (*Check for updates automatically*, in the
+Help menu, or on macOS the application menu). The library's own default is on, so `isEnabled()` has to
+pass `false` for a key that was never saved. *Check for updates...* works either way, and is the only
+check that reports a failure.
+
+To see the notice without a release, set `ECAPPLOG_UPDATE_URL` to a manifest file with a higher version.
+An https check needs Qt's TLS plugins, which nothing else here does, so both package checks look for them.
 
 ### The Mac layout
 

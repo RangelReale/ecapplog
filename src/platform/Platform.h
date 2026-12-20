@@ -26,7 +26,9 @@ bool macLayout();
 // Puts the sequence the platform's users expect first, since that is the one a menu shows.
 void orderShortcuts(QList<QKeySequence> &shortcuts);
 
-// Adds the About item to whichever menu the platform can show it from.
-void addAboutAction(QMainWindow *window, QMenu *editMenu, QAction *aboutAction);
+// Adds the items about the application itself to whichever menu the platform shows them from: a Help
+// menu, or on macOS the application menu.
+void addHelpActions(QMainWindow *window, QMenu *editMenu, const QList<QAction*> &updateActions,
+	QAction *aboutAction);
 
 }

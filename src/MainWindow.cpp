@@ -7,6 +7,7 @@
 #include "FindDialog.h"
 #include "LineIcon.h"
 #include "ToolBar.h"
+#include "UpdateNotifier.h"
 #include "Widgets.h"
 #include "platform/Platform.h"
 
@@ -118,7 +119,8 @@ MainWindow::MainWindow(QWidget *parent) :
 	QMainWindow(parent), _applicationlist(), _dockCount(0), _fontSize(defaultFontSize()),
 	_rootWindow(nullptr), _data(), _server(), _findText(), _findCaseSensitive(false),
 	_lastLogView(), _findHighlightView(), _findHighlightIndex(), _findHighlightShown(false),
-	_logColumnState(), _logColumnSaveTimer(nullptr), _highlight(), _highlightMenu(nullptr)
+	_logColumnState(), _logColumnSaveTimer(nullptr), _highlight(), _highlightMenu(nullptr),
+	_updateNotifier(nullptr)
 {
 	MainWindow::self = this;
 	QSettings settings;
@@ -255,7 +257,16 @@ MainWindow::MainWindow(QWidget *parent) :
 	QAction *aboutAction = new QAction("&About ECAppLog", this);
 	aboutAction->setMenuRole(QAction::AboutRole);
 	connect(aboutAction, &QAction::triggered, this, &MainWindow::menuHelpAbout);
-	Platform::addAboutAction(this, editMenu, aboutAction);
+
+	_updateNotifier = new UpdateNotifier(this);
+	QAction *updateNow = new QAction("&Check for updates...", this);
+	connect(updateNow, &QAction::triggered, _updateNotifier, &UpdateNotifier::checkNow);
+	QAction *updateAutomatically = new QAction("Check for updates &automatically", this);
+	updateAutomatically->setCheckable(true);
+	updateAutomatically->setChecked(UpdateNotifier::isEnabled());
+	connect(updateAutomatically, &QAction::toggled, _updateNotifier, &UpdateNotifier::setEnabled);
+
+	Platform::addHelpActions(this, editMenu, { updateNow, updateAutomatically }, aboutAction);
 
 	if (Platform::macLayout())
 	{
@@ -285,6 +296,8 @@ MainWindow::MainWindow(QWidget *parent) :
 	// macOS theme supplies per-widget-class fonts) would otherwise keep the system size until the
 	// user opened the dialog, which is exactly the startup bug this fixes.
 	QTimer::singleShot(0, this, [this] { applyFontSize(_fontSize); });
+
+	_updateNotifier->start();
 }
 
 void MainWindow::applyFontSize(int pointSize)

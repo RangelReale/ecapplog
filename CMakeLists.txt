@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20.0)
+cmake_minimum_required(VERSION 3.25)
 
 # The release check takes the first "project" followed by parentheses in this file for the version, so
 # no comment above the real one may spell it that way.
@@ -101,6 +101,19 @@ if(NOT ads_POPULATED)
   FetchContent_Populate(ads)
   add_subdirectory(${ads_SOURCE_DIR} ${ads_BINARY_DIR} EXCLUDE_FROM_ALL)
 endif()
+
+# Only the update check of personal-ai-shared, the modules that the author's applications share. It is
+# what asks for C++20 and CMake 3.25. To try a local checkout of it, configure with
+# -DFETCHCONTENT_SOURCE_DIR_PERSONAL_AI_SHARED=<its folder>.
+set(PAS_BUILD_UPDATE_CHECK ON)
+FetchContent_Declare(
+  personal_ai_shared
+  GIT_REPOSITORY https://github.com/RangelReale/personal-ai-shared.git
+  GIT_TAG        v0.3.0
+  GIT_SHALLOW    TRUE
+  SOURCE_SUBDIR  cpp
+)
+FetchContent_MakeAvailable(personal_ai_shared)
 
 #
 # Application

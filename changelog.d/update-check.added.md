@@ -1,0 +1,1 @@
+- ECAppLog can tell you when a newer version is out. `Check for updates...` asks at once, and `Check for updates automatically` asks once a day and is off until you turn it on. Both are in the `Help` menu, or on the Mac in the `ECAppLog` menu. Nothing is downloaded by itself.

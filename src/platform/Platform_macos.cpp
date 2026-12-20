@@ -41,7 +41,8 @@ void orderShortcuts(QList<QKeySequence> &shortcuts)
 	});
 }
 
-void addAboutAction(QMainWindow *, QMenu *editMenu, QAction *aboutAction)
+void addHelpActions(QMainWindow *, QMenu *editMenu, const QList<QAction*> &updateActions,
+	QAction *aboutAction)
 {
 	// Parented to Edit rather than to a Help menu of its own, which is not the arbitrary choice it
 	// looks like: Qt discards a menu once every one of its items has been merged away, and it does
@@ -50,6 +51,14 @@ void addAboutAction(QMainWindow *, QMenu *editMenu, QAction *aboutAction)
 	// role - not the parent - is what decides where the item ends up, so Edit keeps its own
 	// contents and macOS still gets ECAppLog -> About ECAppLog.
 	editMenu->addAction(aboutAction);
+
+	// The same goes for the update items, which Mac applications keep below About. Their role has to
+	// be there before they reach a menu, as About's has.
+	for (QAction *action : updateActions)
+	{
+		action->setMenuRole(QAction::ApplicationSpecificRole);
+		editMenu->addAction(action);
+	}
 }
 
 }

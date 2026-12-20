@@ -32,6 +32,8 @@ set(SRCS
 	LineIcon.cpp
 	ToolBar.h
 	ToolBar.cpp
+	UpdateNotifier.h
+	UpdateNotifier.cpp
 	Util.h
 )
 
@@ -53,8 +55,8 @@ endif()
 include("${ECAPPLOG_PLATFORM_DIR}/App.cmake")
 
 add_library(ecapploglib STATIC ${SRCS})
-target_link_libraries(ecapploglib Qt6::Widgets Qt6::Network ads::qtadvanceddocking)
-target_compile_features(ecapploglib PRIVATE cxx_std_17)
+target_link_libraries(ecapploglib Qt6::Widgets Qt6::Network ads::qtadvanceddocking shared::update_check)
+target_compile_features(ecapploglib PRIVATE cxx_std_20)
 # PUBLIC rather than PRIVATE so that AppInfo.h is reachable from main.cpp, which is compiled into
 # the executable targets and not into this library. Both of them link ecapploglib, so the usage
 # requirement carries the directory across.
@@ -70,7 +72,7 @@ if (ECAPPLOG_BUILD_CONSOLE_EXE)
 		main.cpp
 		${EXE_SRCS}
 	)
-	target_compile_features(ecapplog_console PRIVATE cxx_std_17)
+	target_compile_features(ecapplog_console PRIVATE cxx_std_20)
 	if (WIN32)
 		target_include_directories(ecapplog_console PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/resources)
 	endif()
@@ -93,7 +95,7 @@ qt_add_executable(ecapplog WIN32 MACOSX_BUNDLE
 	main.cpp
 	${EXE_SRCS}
 )
-target_compile_features(ecapplog PRIVATE cxx_std_17)
+target_compile_features(ecapplog PRIVATE cxx_std_20)
 if (WIN32)
 	target_include_directories(ecapplog PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/resources)
 endif()
