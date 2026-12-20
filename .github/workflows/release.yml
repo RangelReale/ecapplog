@@ -137,7 +137,7 @@ jobs:
 
       - name: Install, sign ad hoc and check
         run: |
-          cmake --install build/macos-release --config Release --component Main --prefix "$PWD/stage"
+          cmake --install build/macos-release --config Release --prefix "$PWD/stage"
           sh scripts/macos/sign.sh stage/ecapplog.app -
           sh scripts/macos/check-bundle.sh stage/ecapplog.app
 

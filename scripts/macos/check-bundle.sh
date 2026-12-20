@@ -24,6 +24,21 @@ find "$APP/Contents" -type f | while IFS= read -r file; do
     case "$(file -b "$file")" in Mach-O*) printf '%s\n' "$file" ;; esac
 done > "$WORK/files"
 
+# Where a name after @rpath/ leads, from the folders that the file and the executable list. Absolute
+# folders belong to the machine that built the package, so they do not count.
+from_rpath() {
+    for binary in "$1" "$MAIN"; do
+        otool -l "$binary" | sed -n '/LC_RPATH/,/ path /s/^ *path \(.*\) (offset.*$/\1/p'
+    done | while IFS= read -r folder; do
+        case "$folder" in
+            @executable_path*) folder="$APP/Contents/MacOS${folder#@executable_path}" ;;
+            @loader_path*) folder="$(dirname "$1")${folder#@loader_path}" ;;
+            *) continue ;;
+        esac
+        if [ -e "$folder/$2" ]; then printf '%s\n' "$folder/$2"; break; fi
+    done
+}
+
 : > "$WORK/problems"
 while IFS= read -r file; do
     # The first line names the file, and a library lists its own install name first.
@@ -35,7 +50,7 @@ while IFS= read -r file; do
             /usr/lib/*|/System/Library/*) continue ;;
             @executable_path/*) path="$APP/Contents/MacOS/${library#@executable_path/}" ;;
             @loader_path/*) path="$(dirname "$file")/${library#@loader_path/}" ;;
-            @rpath/*) path="$APP/Contents/Frameworks/${library#@rpath/}" ;;
+            @rpath/*) path=$(from_rpath "$file" "${library#@rpath/}") ;;
             *) path= ;;
         esac
         if [ -z "$path" ] || [ ! -e "$path" ]; then
