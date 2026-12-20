@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 Versions up to 1.5.1 are described in the
 [GitHub releases](https://github.com/RangelReale/ecapplog/releases).
 
+## [1.5.3] - 2026-12-20
+
+### Changed
+
+- The Mac package is now built for macOS 15 (Sequoia) or later. The libraries in the 1.5.1 package were built for macOS 26.
+
 ## [1.5.2] - 2026-12-20
 
 ### Fixed
