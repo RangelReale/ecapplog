@@ -1,0 +1,1 @@
+- On the Mac, the app is now named ECAppLog instead of ecapplog in the Finder, the Dock and the Applications folder.

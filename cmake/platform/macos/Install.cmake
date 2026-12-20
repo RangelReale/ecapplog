@@ -4,8 +4,12 @@ target_link_libraries(ecapplog ecapploglib Qt5::DBus)
 
 install(TARGETS ecapplog BUNDLE DESTINATION . RUNTIME DESTINATION bin CONFIGURATIONS Release COMPONENT Main)
 set_source_files_properties(resources/ecapplog.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+# The Finder, the Dock and the disk image show the bundle's file name, not CFBundleName, so the bundle
+# carries the application's name. A build tree made before the rename keeps showing the old one on a
+# case-insensitive disk: delete bin/ecapplog.app there once.
 set_target_properties(ecapplog
     PROPERTIES
+    OUTPUT_NAME "${PROJECT_NAME}"
     MACOSX_BUNDLE_BUNDLE_NAME "${PROJECT_NAME}"
     MACOSX_BUNDLE_INFO_STRING "${PROJECT_NAME} Copyright (c) 2022 Rangel Reale"
     MACOSX_BUNDLE_ICON_FILE ecapplog.icns

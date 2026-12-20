@@ -1,5 +1,5 @@
 #!/bin/sh
-# Signs an installed ecapplog.app, from the inside out: libraries and plugins, frameworks, the app.
+# Signs an installed ECAppLog.app, from the inside out: libraries and plugins, frameworks, the app.
 #
 #   sh scripts/macos/sign.sh <app bundle> <identity>
 #

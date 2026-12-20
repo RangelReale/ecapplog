@@ -19,7 +19,7 @@ network access.
 | --- | --- | --- |
 | download Qt | `task qt` | `sh scripts/setup.sh` (only for the `macos` preset) |
 | build | `task build` | `cmake --build build-release` |
-| run | `task run` | `open build-release/bin/ecapplog.app` |
+| run | `task run` | `open build-release/bin/ECAppLog.app` |
 | package | `task setup`, `task setup:verify` | `cd build-release && cpack` |
 
 The presets in `CMakePresets.json` (`windows`, `windows-ninja`, `macos`, `macos-release`, `linux`) build into
@@ -31,7 +31,7 @@ that the release workflow packages.
 ## Build and run
 
 ```sh
-cmake --build build-release            # builds build-release/bin/ecapplog.app
+cmake --build build-release            # builds build-release/bin/ECAppLog.app
 ```
 
 On Windows the tree is `build/windows/` instead and `Taskfile.yml` wraps this — `task build`,
@@ -401,7 +401,7 @@ One name collision to keep straight: **two unrelated things are called "highligh
 ## Driving the UI to verify a change
 
 Menu bar items are scriptable, e.g.
-`osascript -e 'tell application "System Events" to tell process "ecapplog" to click menu item "Group categories" of menu 1 of menu bar item "View" of menu bar 1'`,
+`osascript -e 'tell application "System Events" to tell process "ECAppLog" to click menu item "Group categories" of menu 1 of menu bar item "View" of menu bar 1'`,
 and reading a `screencapture -R x,y,w,h` PNG is the practical way to check what the window
 actually shows.
 
