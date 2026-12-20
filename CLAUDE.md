@@ -191,7 +191,9 @@ Two jobs make the DMG. `build-macos` uses the preset `macos-release` and Homebre
 Apple Silicon build of 5.15 there is (Homebrew disables that formula on 2027-05-19), and holds no
 secrets. `sign-macos` gets the finished app and runs only `scripts/macos/*.sh`, **never anything the
 build made**: it can read the secrets, and that is what keeps a bad dependency away from the
-certificate. They live in the GitHub environment `release`, which admits only `v*` tags:
+certificate. Homebrew's libraries are built for the macOS of the runner, so the runner image is what
+decides the oldest macOS the README can promise; `check-bundle.sh` prints it. The secrets live in the
+GitHub environment `release`, which admits only `v*` tags:
 
 | Secret | Holds |
 | --- | --- |

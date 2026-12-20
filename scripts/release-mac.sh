@@ -235,7 +235,7 @@ release_args=(
 if [ -n "$NOTES_FILE" ]; then
     release_args+=(--notes-file "$NOTES_FILE")
 else
-    release_args+=(--notes "Signed and notarized macOS build. Requires macOS 11 (Big Sur) or later.")
+    release_args+=(--notes "Signed and notarized macOS build for Apple Silicon.")
 fi
 if [ "$DRAFT" -eq 1 ]; then
     release_args+=(--draft)

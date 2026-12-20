@@ -1,0 +1,1 @@
+- The Mac package is now built for macOS 15 (Sequoia) or later. The libraries in the 1.5.1 package were built for macOS 26.
