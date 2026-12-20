@@ -138,13 +138,13 @@ jobs:
       - name: Install, sign ad hoc and check
         run: |
           cmake --install build/macos-release --config Release --prefix "$PWD/stage"
-          sh scripts/macos/sign.sh stage/ecapplog.app -
-          sh scripts/macos/check-bundle.sh stage/ecapplog.app
+          sh scripts/macos/sign.sh stage/ECAppLog.app -
+          sh scripts/macos/check-bundle.sh stage/ECAppLog.app
 
       - name: Start the app
         timeout-minutes: 3
         run: |
-          stage/ecapplog.app/Contents/MacOS/ecapplog &
+          stage/ECAppLog.app/Contents/MacOS/ECAppLog &
           app=$!
           until nc -z 127.0.0.1 13991; do
             kill -0 "$app" || { echo "::error::The app ended before it listened on its port."; exit 1; }
@@ -155,7 +155,7 @@ jobs:
       # A zip would lose the symbolic links inside the frameworks. Not named release-*: publish
       # attaches those.
       - name: Pack the app
-        run: tar -cf ecapplog-app.tar -C stage ecapplog.app
+        run: tar -cf ecapplog-app.tar -C stage ECAppLog.app
 
       - uses: actions/upload-artifact@v7
         with:
@@ -215,7 +215,7 @@ jobs:
           TAG_VERSION: ${{ needs.check.outputs.version }}
         run: |
           tar -xf app/ecapplog-app.tar -C app
-          version=$(plutil -extract CFBundleShortVersionString raw app/ecapplog.app/Contents/Info.plist)
+          version=$(plutil -extract CFBundleShortVersionString raw app/ECAppLog.app/Contents/Info.plist)
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::The app's version is '$version'"
             exit 1
@@ -258,8 +258,8 @@ jobs:
         run: |
           identity=-
           [ "$SIGNING" != developer-id ] || identity="Developer ID Application"
-          sh scripts/macos/sign.sh app/ecapplog.app "$identity"
-          sh scripts/macos/package.sh app/ecapplog.app "$DMG"
+          sh scripts/macos/sign.sh app/ECAppLog.app "$identity"
+          sh scripts/macos/package.sh app/ECAppLog.app "$DMG"
 
       - name: Notarize the disk image
         if: env.SIGNING == 'developer-id'

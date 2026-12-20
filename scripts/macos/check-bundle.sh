@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks that ecapplog.app carries every library it loads.
+# Checks that ECAppLog.app carries every library it loads.
 #
 #   sh scripts/macos/check-bundle.sh <app bundle>
 #
@@ -11,7 +11,7 @@ set -eu
 
 [ $# -eq 1 ] || { echo "usage: sh scripts/macos/check-bundle.sh <app bundle>" >&2; exit 2; }
 APP=$1
-MAIN="$APP/Contents/MacOS/ecapplog"
+MAIN="$APP/Contents/MacOS/ECAppLog"
 
 [ -f "$MAIN" ] || { echo "$MAIN is missing" >&2; exit 1; }
 [ -f "$APP/Contents/PlugIns/platforms/libqcocoa.dylib" ] \

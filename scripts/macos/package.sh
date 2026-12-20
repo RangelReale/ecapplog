@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the disk image from an already signed ecapplog.app: the app and a link to /Applications.
+# Makes the disk image from an already signed ECAppLog.app: the app and a link to /Applications.
 #
 #   sh scripts/macos/package.sh <app bundle> <disk image>
 #
@@ -16,7 +16,7 @@ STAGE=$(mktemp -d)
 MOUNT=$(mktemp -d)
 trap 'rm -rf "$STAGE"; rmdir "$MOUNT" 2>/dev/null || true' EXIT
 # ditto keeps the symbolic links inside the frameworks, which the signature covers.
-ditto "$APP" "$STAGE/ecapplog.app"
+ditto "$APP" "$STAGE/ECAppLog.app"
 ln -s /Applications "$STAGE/Applications"
 
 # hdiutil sometimes fails with "Resource busy" on a CI runner, and works when it runs again.
@@ -34,9 +34,9 @@ done
 hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT" "$DMG" > /dev/null
 contents=$(cd "$MOUNT" && LC_ALL=C ls | tr '\n' '|')
 signed=0
-codesign --verify --deep --strict "$MOUNT/ecapplog.app" || signed=$?
+codesign --verify --deep --strict "$MOUNT/ECAppLog.app" || signed=$?
 hdiutil detach "$MOUNT" > /dev/null
-if [ "$contents" != "Applications|ecapplog.app|" ]; then
+if [ "$contents" != "Applications|ECAppLog.app|" ]; then
     echo "the disk image holds: $contents" >&2
     exit 1
 fi

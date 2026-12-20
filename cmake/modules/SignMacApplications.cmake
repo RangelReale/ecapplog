@@ -11,9 +11,8 @@ if (APPLE)
         message(FATAL_ERROR "CPACK_MAC_SIGN_IDENTITY is not set, refusing to ship an unsigned app")
     endif()
 
-    # The bundle name depends on the generator ("ecapplog.app" with Makefiles/Ninja,
-    # "ECAppLog.app" with Xcode via XCODE_ATTRIBUTE_PRODUCT_NAME), and the staging layout
-    # depends on whether components are in use. Discover it instead of hardcoding a path.
+    # The staging layout depends on whether components are in use, so discover the bundle instead of
+    # hardcoding a path.
     # Deliberately not GLOB_RECURSE: that would also descend into the bundle itself.
     file(GLOB _apps LIST_DIRECTORIES true
         "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.app"
