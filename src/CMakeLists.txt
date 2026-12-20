@@ -31,41 +31,20 @@ set(SRCS
 
 set(EXE_SRCS resources/ecapplog.qrc)
 set(LIB_LINK qtadvanceddocking)
-if (UNIX AND NOT APPLE)
-  LIST(APPEND LIB_LINK xcb)
-endif()
 
-# Outside the if (WIN32) below on purpose: this is the one generated header portable code reads,
+# Here and not in cmake/platform/windows on purpose: this is the one generated header portable code reads,
 # so it has to exist on every platform. resources/resources.h.in is not a substitute - it is only
 # generated for Windows, and its macros are shaped for the .rc VERSIONINFO block.
 configure_file(AppInfo.h.in ${CMAKE_CURRENT_BINARY_DIR}/AppInfo.h @ONLY)
 list(APPEND SRCS ${CMAKE_CURRENT_BINARY_DIR}/AppInfo.h)
 
-if (WIN32)
-	set(ICON_FILE resources/ecapplog.ico)
-	# ecapplog.rc includes "resources.h" relative to its own directory first, so the header only
-	# exists as a template here - the generated copy is picked up via the include directory below.
-	configure_file(resources/resources.h.in ${CMAKE_CURRENT_BINARY_DIR}/resources/resources.h @ONLY)
-	SET( SRCS ${SRCS} ${CMAKE_CURRENT_BINARY_DIR}/resources/resources.h )
-	SET( EXE_SRCS ${EXE_SRCS} resources/ecapplog.rc )
-endif()
-
 if (APPLE)
-	set(ICON_FILE resources/ecapplog.icns)
-	set_source_files_properties(${ICON_FILE} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-	list(APPEND EXE_SRCS ${ICON_FILE})
-
-    # Identify MacOS bundle
-    set(MACOSX_BUNDLE_BUNDLE_NAME ${PROJECT_NAME})
-    set(MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
-    set(MACOSX_BUNDLE_LONG_VERSION_STRING ${PROJECT_VERSION})
-    # Full version, not major.minor: CFBundleShortVersionString is the version macOS shows the user
-    # (Finder's Get Info, the About box), and truncating it reported every 1.0.x build as "1.0".
-    set(MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
-    set(MACOSX_BUNDLE_COPYRIGHT ${COPYRIGHT})
-    set(MACOSX_BUNDLE_GUI_IDENTIFIER ${IDENTIFIER})
-    set(MACOSX_BUNDLE_ICON_FILE ecapplog)
+	list(APPEND SRCS platform/Platform.h platform/Platform_macos.cpp)
+else()
+	list(APPEND SRCS platform/Platform.h platform/Platform_other.cpp)
 endif()
+
+include("${ECAPPLOG_PLATFORM_DIR}/App.cmake")
 
 add_library(ecapploglib STATIC ${SRCS})
 target_link_libraries(ecapploglib Qt5::Widgets Qt5::Network qtadvanceddocking)
@@ -125,57 +104,6 @@ if(ECAPPLOG_DISABLE_XCODE_CODESIGNING)
     )
 endif()
 target_link_libraries(ecapplog ecapploglib Qt5::Widgets Qt5::Network ${LIB_LINK})
-if (APPLE)
-	# Hack for QtDebus dependency not being added in installer
-	target_link_libraries(ecapplog ecapploglib Qt5::DBus)
-endif()
 
-# Install
-if(UNIX AND NOT APPLE)
-    install(TARGETS ecapplog RUNTIME DESTINATION bin CONFIGURATIONS Release COMPONENT Main)
-	INSTALL(FILES resources/ecapplog.desktop DESTINATION share/applications CONFIGURATIONS Release COMPONENT Main)
-	# The .desktop file says Icon=ecapplog, an unqualified name, which the icon lookup resolves
-	# against the hicolor theme - not the flat share/icons this used to install into, where
-	# nothing ever looked for it. Every size has to land under its own <size>x<size>/apps
-	# directory, and each is installed under the bare name the theme expects.
-	# 24 is a size hicolor's index.theme declares and panels do ask for, so it is installed. The
-	# other sizes generate-icons.sh produces for the Windows .ico - 20, 40, 96 - are deliberately
-	# absent: 20 and 40 are not theme sizes, so a hicolor/40x40/apps directory is never searched
-	# and installing there would be dead weight that looks like coverage.
-	foreach(_iconsize 16 24 32 48 128 256)
-		INSTALL(FILES resources/ecapplog-${_iconsize}.png
-			DESTINATION share/icons/hicolor/${_iconsize}x${_iconsize}/apps
-			RENAME ecapplog.png CONFIGURATIONS Release COMPONENT Main)
-	endforeach()
-	INSTALL(FILES resources/ecapplog.png DESTINATION share/icons/hicolor/64x64/apps CONFIGURATIONS Release COMPONENT Main)
-elseif(WIN32)
-    install(TARGETS ecapplog RUNTIME DESTINATION bin CONFIGURATIONS Release COMPONENT Main)
-elseif(APPLE)
-    install(TARGETS ecapplog BUNDLE DESTINATION . RUNTIME DESTINATION bin CONFIGURATIONS Release COMPONENT Main)
-    set_source_files_properties(resources/ecapplog.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-    set_target_properties(ecapplog
-        PROPERTIES
-        MACOSX_BUNDLE_BUNDLE_NAME "${PROJECT_NAME}"
-        MACOSX_BUNDLE_INFO_STRING "${PROJECT_NAME} Copyright (c) 2022 Rangel Reale"
-        MACOSX_BUNDLE_ICON_FILE ecapplog.icns
-        MACOSX_BUNDLE_GUI_IDENTIFIER "${PROJECT_NAME}"
-        MACOSX_BUNDLE_LONG_VERSION_STRING "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-        MACOSX_BUNDLE_COPYRIGHT "Copyright (c) 2022 Rangel Reale"
-    )
-endif()
-
-if (ECAPPLOG_BUILD_INSTALLER)
-
-if (WIN32)
-    include(DeployQt)
-    windeployqt(ecapplog)
-endif()
-
-if (APPLE)
-    include(DeployQt)
-    macdeployqt(ecapplog)
-endif()
-
-endif()
+# Install rules, and with ECAPPLOG_BUILD_INSTALLER the Qt runtime.
+include("${ECAPPLOG_PLATFORM_DIR}/Install.cmake")

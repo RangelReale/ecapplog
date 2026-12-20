@@ -45,10 +45,13 @@ function(windeployqt target)
     # Run windeployqt immediately after build
     # Deploy all files in a deployqt sub directory so that we can copy it with
     # install() below
+    # --no-compiler-runtime because windeployqt otherwise stages vc_redist.x64.exe whenever it runs
+    # in a developer prompt, as it does in CI: 24 MB that nothing in the installer ever starts.
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E
             env PATH="${_qt_bin_dir}" "${WINDEPLOYQT_EXECUTABLE}"
                 --no-opengl-sw
+                --no-compiler-runtime
                 \"$<TARGET_FILE:${target}>\"
                 --dir ${PROJECT_BINARY_DIR}/deployqt_$<CONFIG>
         COMMENT "Deploying Qt..."

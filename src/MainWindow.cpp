@@ -6,6 +6,7 @@
 #include "DetailWindow.h"
 #include "FindDialog.h"
 #include "Widgets.h"
+#include "platform/Platform.h"
 
 #include <QApplication>
 #include <QScreen>
@@ -29,23 +30,19 @@
 #include <QListIterator>
 #include <QTimer>
 #include <QEvent>
-#include <QFontInfo>
 #include <QStyle>
 #ifdef ECAPPLOG_DEBUG_MENUS
 #include <QRandomGenerator>
 #endif
-
-#include <algorithm>
 
 #define FILTERMENU_FILTERNAME       	"ECL_FILTERNAME"
 #define FILTERMENU_GROUPBY       	    "ECL_FILTERGROUPBY"
 
 // Font size bounds offered by View -> Font size, and how much larger a category header is drawn
 // than the log text below it. The lower bound has to stay below the smallest platform font size we
-// might adopt as a default (Windows uses 9pt), otherwise defaultFontSize() gets clamped upwards.
+// might adopt as a default (Windows uses 9pt), otherwise Platform::defaultFontSize() gets clamped upwards.
 #define MIN_FONT_SIZE			8
 #define MAX_FONT_SIZE			98
-#define MAC_DEFAULT_FONT_SIZE	16
 #define HEADER_FONT_OFFSET		4
 
 // Starting widths for a log view whose columns have never been dragged. ALT_COLUMN_WIDTH is the
@@ -68,31 +65,13 @@
 
 namespace {
 
-// macOS is the only platform whose font we override: the system font reads small next to the Fusion
-// style substituted in main.cpp. Everywhere else the platform font is the right starting point.
-int defaultFontSize()
-{
-#ifdef Q_OS_DARWIN
-	return MAC_DEFAULT_FONT_SIZE;
-#else
-	// QFontInfo resolves the size actually in use, unlike QFont::pointSize(), which returns -1 when
-	// the platform font is specified in pixels (see the note in menuViewFont).
-	return QFontInfo(qApp->font()).pointSize();
-#endif
-}
-
 // Binds every key sequence the platform defines for a standard action, not just the first one:
 // Qt lists F3 ahead of Cmd+G for FindNext, so setShortcut() alone would leave a Mac without the
 // shortcut it expects. The menu label shows the first sequence, hence the reordering.
 void setStandardShortcuts(QAction *action, QKeySequence::StandardKey key)
 {
 	QList<QKeySequence> shortcuts = QKeySequence::keyBindings(key);
-#ifdef Q_OS_DARWIN
-	std::stable_partition(shortcuts.begin(), shortcuts.end(), [](const QKeySequence &shortcut) {
-		// Qt::ControlModifier is the Command key here, so this picks the native sequence
-		return shortcut.count() > 0 && (shortcut[0] & Qt::ControlModifier);
-	});
-#endif
+	Platform::orderShortcuts(shortcuts);
 	action->setShortcuts(shortcuts);
 	// Windows can be floated out of the main window into top level windows of their own, where the
 	// default WindowShortcut context would stop the shortcuts from firing.
@@ -125,7 +104,7 @@ int categoryRank(const QString &categoryName)
 MainWindow *MainWindow::self;
 
 MainWindow::MainWindow(QWidget *parent) :
-	QMainWindow(parent), _applicationlist(), _dockCount(0), _fontSize(defaultFontSize()),
+	QMainWindow(parent), _applicationlist(), _dockCount(0), _fontSize(Platform::defaultFontSize()),
 	_rootWindow(nullptr), _data(), _server(), _findText(), _findCaseSensitive(false),
 	_lastLogView(), _findHighlightView(), _findHighlightIndex(), _findHighlightShown(false),
 	_logColumnState(), _logColumnSaveTimer(nullptr), _highlight(), _highlightMenu(nullptr)
@@ -153,7 +132,7 @@ MainWindow::MainWindow(QWidget *parent) :
 	_data.setGroupCategories(settings.value("group_categories", false).toBool());
 	// clamped to the range menuViewFont offers, so a hand-edited value cannot produce an
 	// unusable window
-	_fontSize = qBound(MIN_FONT_SIZE, settings.value("font_size", defaultFontSize()).toInt(),
+	_fontSize = qBound(MIN_FONT_SIZE, settings.value("font_size", Platform::defaultFontSize()).toInt(),
 		MAX_FONT_SIZE);
 	// Not validated here the way the two above are: QHeaderView::restoreState checks the blob it is
 	// given against the column count and refuses anything it does not recognise, and applyLogColumns
@@ -265,20 +244,7 @@ MainWindow::MainWindow(QWidget *parent) :
 	QAction *aboutAction = new QAction("&About ECAppLog", this);
 	aboutAction->setMenuRole(QAction::AboutRole);
 	connect(aboutAction, &QAction::triggered, this, &MainWindow::menuHelpAbout);
-#ifdef Q_OS_DARWIN
-	// Parented to Edit rather than to a Help menu of its own, which is not the arbitrary choice it
-	// looks like: Qt discards a menu once every one of its items has been merged away, and it does
-	// so *before* the merge, so an About item alone in a Help menu is dropped along with the menu
-	// and never reaches the application menu at all. Any menu with other items in it works, and the
-	// role - not the parent - is what decides where the item ends up, so Edit keeps its own
-	// contents and macOS still gets ECAppLog -> About ECAppLog.
-	editMenu->addAction(aboutAction);
-#else
-	QMenu *helpMenu = new QMenu("&Help", this);
-	helpMenu->addAction(aboutAction);
-
-	menuBar()->addMenu(helpMenu);
-#endif
+	Platform::addAboutAction(this, editMenu, aboutAction);
 
 	// initialization
 	createWindow();

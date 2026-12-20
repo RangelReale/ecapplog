@@ -13,20 +13,34 @@ The wire protocol is length-prefixed binary frames with JSON payloads, documente
 configure time via `FetchContent` (tag 3.8.2) — the first configure of a build tree needs
 network access.
 
+## Commands
+
+| | Windows | macOS |
+| --- | --- | --- |
+| download Qt | `task qt` | `sh scripts/setup.sh` (only for the `macos` preset) |
+| build | `task build` | `cmake --build build-release` |
+| run | `task run` | `open build-release/bin/ecapplog.app` |
+| package | `task setup`, `task setup:verify` | `cd build-release && cpack` |
+
+The presets in `CMakePresets.json` (`windows`, `windows-ninja`, `macos`, `linux`) build into
+`build/<preset>` against a Qt 5.15.2 that `scripts/setup.*` downloads into `$QT_ROOT` or `.qt/`.
+CI uses them, and `task` uses `windows`. The `macos` one is an unsigned Intel build for checking a
+change, because Qt never published an Apple Silicon 5.15; releases come from `build-release`.
+
 ## Build and run
 
 ```sh
 cmake --build build-release            # builds build-release/bin/ecapplog.app
 ```
 
-On Windows the tree is `build/` instead and `Taskfile.yml` wraps this — `task build`,
+On Windows the tree is `build/windows/` instead and `Taskfile.yml` wraps this — `task build`,
 `task run`, `task setup`. See *Packaging and release (Windows)* below.
 
 Use the existing `build-release` tree. It is the one configured for packaging:
 `ECAPPLOG_BUILD_INSTALLER=ON`, `ECAPPLOG_NOTARIZE=ON`, and the Developer ID signing
 identity. The other `build*` directories are scratch and gitignored.
 
-CMake options (`CMakeLists.txt:35-55`): `ECAPPLOG_BUILD_INSTALLER`,
+CMake options (`CMakeLists.txt` and `cmake/platform/macos/Options.cmake`): `ECAPPLOG_BUILD_INSTALLER`,
 `ECAPPLOG_WITH_DEBUG_MENUS`, `ECAPPLOG_BUILD_CONSOLE_EXE`,
 `ECAPPLOG_DISABLE_XCODE_CODESIGNING`, `ECAPPLOG_NOTARIZE`, `ECAPPLOG_MAC_SIGN_IDENTITY`,
 `ECAPPLOG_NOTARY_PROFILE`.
@@ -35,8 +49,17 @@ The version number lives in exactly one place, `project(ECAppLog ... VERSION x.y
 `CMakeLists.txt:12`. The macOS bundle's `CFBundleShortVersionString` and `CFBundleVersion`
 derive from `PROJECT_VERSION`.
 
-**There are no tests, no CI, and no lint or format configuration.** Verification means
-building and running the application — do not go looking for a test command.
+**There are no tests, and no lint or format configuration.** Verification means building and
+running the application — do not go looking for a test command. CI (`.github/workflows/ci.yml`)
+only proves that every platform compiles and links: Linux on every pull request, Windows and macOS
+on `master`, before a release, and on a pull request that changes their own files or carries the
+label `ci:full`.
+
+**Code only one platform compiles goes in a file of its own**, because that is how CI tells which
+platforms a change affects: C++ in `src/platform/Platform_<platform>.cpp` behind `Platform.h`
+(`Platform_other.cpp` is Windows and Linux), CMake in `cmake/platform/<platform>/`. Never an
+`#ifdef Q_OS_*` in a shared file. A new file of that kind also goes on its line of `platforms` in
+`ci.yml`.
 
 To get log data in, either build with `-DECAPPLOG_WITH_DEBUG_MENUS=ON`, which adds
 *Debug → Publish logs* (248 synthetic lines across three categories), or write a throwaway
@@ -116,11 +139,11 @@ subject. The fix was the standard one for an optical size — simplify by *enlar
 removing. If you ever find yourself about to drop an element to make a small size legible, enlarge
 it instead and drop its neighbours.
 
-`QApplication::setWindowIcon(appIcon())` in `main.cpp` is the only place a window icon is set —
+`QApplication::setWindowIcon(appIcon())` in `src/platform/Platform_other.cpp` is the only place a window icon is set —
 `AppIcon.h` builds a multi-resolution `QIcon` from the resource, and `QWidget::windowIcon()`
 falls back to the application icon, so floated log views and dialogs inherit it.
 
-**That call is `#ifndef Q_OS_DARWIN`, and removing the guard visibly breaks the Dock.** Qt maps
+**`Platform_macos.cpp` leaves that call out, and adding it visibly breaks the Dock.** Qt maps
 `setWindowIcon` onto `NSApplication`'s `applicationIconImage`, so on macOS it replaces the
 bundle's `.icns` with the full-bleed resource artwork — which has no 824-in-1024 margin, and
 renders ecapplog noticeably larger than every icon beside it. macOS takes its Dock and Finder
@@ -155,6 +178,17 @@ re-runs macdeployqt's signing step.
 pre-existing macdeployqt noise about image-format plugins that are pruned immediately
 afterwards. Not a failure.
 
+## Releasing
+
+`/personal-rules:release` raises the version, merges the fragments of `changelog.d/` into
+`CHANGELOG.md`, and pushes the tag. `.github/workflows/release.yml` then runs the full CI, builds
+and verifies the Windows installer, and publishes the GitHub release. The macOS package is added by
+hand, since the Developer ID never leaves the Mac: check out the tag there, rebuild, run `cpack`,
+and `scripts/release-mac.sh` attaches the DMG to the release.
+
+`master` takes changes only through pull requests, so the release scripts' own push of the branch
+and tag is for a release made without the workflow.
+
 ## Packaging and release (macOS)
 
 ```sh
@@ -171,7 +205,8 @@ scripts/release-mac.sh --build-dir build-release --version X.Y.Z --verify-only
 ```
 
 Equivalent to `make release-check`: gates on `codesign --verify`, `xcrun stapler validate`,
-and `spctl` reporting `source=Notarized Developer ID`. Drop `--verify-only` and it also
+and `spctl` reporting `source=Notarized Developer ID`. Drop `--verify-only` and it attaches the
+DMG to the release of that tag. When there is no release yet, it
 creates the annotated `vX.Y.Z` tag, pushes it, and opens a **draft** GitHub release with the
 DMG attached (`--publish` skips the draft; `--notes-file` supplies release notes, which past
 releases have used). Its confirmation prompt reads stdin, so from a non-interactive shell
@@ -182,14 +217,14 @@ pass `-y` or it aborts.
 `Taskfile.yml` at the root wraps the whole chain; `task --list` shows everything.
 
 ```sh
-task setup                             # configure, build, cpack -> build/ECAppLog-X.Y.Z-win64.exe
+task setup                             # configure, build, cpack -> build/windows/ECAppLog-X.Y.Z-win64.exe
 task setup:verify                      # payload + version gate, publishes nothing
 task release                           # the above, then push, tag and draft a GitHub release
 ```
 
-The Windows tree is `build/`, a **multi-config** Visual Studio generator, so `--config
+The Windows tree is `build/windows/`, a **multi-config** Visual Studio generator, so `--config
 Release` on the build and `-C Release` on `cpack` are not optional: `install()` in
-`src/CMakeLists.txt` is `CONFIGURATIONS Release` and `DeployQt.cmake` installs the hardcoded
+`cmake/platform/windows/Install.cmake` is `CONFIGURATIONS Release` and `DeployQt.cmake` installs the hardcoded
 `deployqt_Release/`, so a Debug package builds without complaint and contains nothing. The
 tasks always pass it.
 
@@ -201,7 +236,7 @@ the version baked into the packaged exe, which silently drifted from the project
 once. It confirms on stdin, so `task release` passes `-Yes` and asks for confirmation itself.
 
 **The built exe cannot be launched where it lands.** `windeployqt` stages the Qt runtime into
-`build/deployqt_Release/`, a sibling of `build/bin/Release/`, and `platforms\qwindows.dll`
+`build/windows/deployqt_Release/`, a sibling of `build/windows/bin/Release/`, and `platforms\qwindows.dll`
 has to sit beside the exe — so `task run` copies the exe to the runtime, not the other way
 round, and deletes the copy afterwards. That delete matters beyond tidiness: `DeployQt.cmake`
 installs the *whole* of `deployqt_Release/` into the package's `bin`, so a leftover copy is a
@@ -332,7 +367,7 @@ Menu text uses `&` mnemonics, so a literal `&` in dynamic text must be doubled (
 `refreshHighlightMenu`). Settings go through `QSettings` under `com.rangelreale.ECAppLog`,
 and only `group_categories`, `font_size` and `log_columns` (the shared log column layout, as
 `QHeaderView::saveState` writes it) are persisted. macOS-only deviations, both in
-`main.cpp` / `MainWindow`: the Fusion style is forced (to get scrollable tabs) and the
+`src/platform/Platform_macos.cpp`: the Fusion style is forced (to get scrollable tabs) and the
 default font size is overridden to 16pt.
 
 One name collision to keep straight: **two unrelated things are called "highlight"** — the

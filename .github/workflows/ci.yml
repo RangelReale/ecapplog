@@ -1,0 +1,90 @@
+# Managed by personal-rules (v0.15.0); /personal-rules:check compares it with the template.
+name: CI
+
+# Pull request runs are titled "PR #<number>: <title>"; an empty run-name keeps GitHub's default.
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+  && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || '' }}
+
+on:
+  push:
+    branches: [master]
+  # labeled/unlabeled: the label ci:full runs every platform; adding or removing it re-runs CI.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # The merge queue's runs, when the repository turns the queue on; they run every platform.
+  merge_group:
+  # The release runs this workflow on the tag, with every platform, before it publishes.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; every other run has a group of its own, because
+# a group keeps one waiting run and cancels the rest, and the full runs on master must all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # docs, version or code, and which parts changed: docs-only and version-only changes skip builds.
+  # Tiered CI: a pull request builds on Linux; pushes to master, the merge queue, releases and the
+  # label ci:full run every platform. `ci-mode: full` in .github/personal-rules.yml runs every
+  # platform every time (/personal-rules:ci-mode full).
+  changes:
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.15.0
+    with:
+      version-files: CMakeLists.txt
+      # doc/ is screenshots; the icon generators and the release scripts run by hand or in the
+      # release, never in a build; CI does not use the Taskfile.
+      ignore: doc/ scripts/icon/ scripts/generate-icons.sh scripts/release-mac.sh scripts/release-win.ps1 Taskfile.yml
+      # The setup scripts pin the Qt version, and DeployQt.cmake holds both deployment tools.
+      full-paths: scripts/setup.sh scripts/setup.ps1 cmake/modules/DeployQt.cmake
+      # Code only one platform compiles: changing it also runs that platform on a pull request.
+      # Linux needs no line, because every pull request builds it. Platform_other.cpp is Windows
+      # and Linux.
+      platforms: |
+        windows: cmake/platform/windows/ src/platform/Platform_other.cpp src/resources/ecapplog.rc src/resources/ecapplog.ico src/resources/resources.h.in
+        macos: cmake/platform/macos/ src/platform/*_macos.* src/resources/ecapplog.icns cmake/modules/NotarizeMacPackage.cmake cmake/modules/PruneMacBundle.cmake cmake/modules/SignMacApplications.cmake
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.main == 'true'
+    uses: RangelReale/personal-ai-rules/.github/workflows/cpp-ci.yml@v0.15.0
+    with:
+      full: ${{ needs.changes.outputs.full }}  # all platforms only when it matters
+      platforms: ${{ needs.changes.outputs.platforms }}  # and one platform when its own code changed
+      # There are no tests, so this checks that every platform compiles and links. macos-15: Qt 5.15
+      # links the AGL framework, which later macOS SDKs no longer have.
+      matrix: >-
+        [
+          {"os": "ubuntu-26.04", "preset": "linux", "setup": "sh scripts/setup.sh"},
+          {"os": "windows-2025", "preset": "windows-ninja", "setup": "pwsh -File scripts/setup.ps1"},
+          {"os": "macos-15", "preset": "macos", "setup": "sh scripts/setup.sh"}
+        ]
+      linux-packages: libgl1-mesa-dev libxcb1-dev ninja-build
+
+  # Fragments in changelog.d/; passes when the repository keeps none.
+  changelog:
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.15.0
+
+  # The only check branch protection requires. Skipped jobs pass, so jobs can be added without
+  # touching the protection: list every other job in needs.
+  ci-result:
+    name: CI result
+    needs: [changes, build, changelog]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in success | skipped) ;; *) exit 1 ;; esac
+          done
