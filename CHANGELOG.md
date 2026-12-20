@@ -7,6 +7,12 @@ All notable changes to this project are documented here. The format follows
 Versions up to 1.5.1 are described in the
 [GitHub releases](https://github.com/RangelReale/ecapplog/releases).
 
+## [1.7.0] - 2026-12-20
+
+### Added
+
+- ECAppLog can tell you when a newer version is out. `Check for updates...` asks at once, and `Check for updates automatically` asks once a day and is off until you turn it on. Both are in the `Help` menu, or on the Mac in the `ECAppLog` menu. Nothing is downloaded by itself.
+
 ## [1.6.0] - 2026-12-20
 
 ### Added
