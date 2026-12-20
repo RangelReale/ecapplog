@@ -161,6 +161,8 @@ Info 'checking payload contents'
 # Qt is linked, not dlopen'd, so a missing DLL fails loudly at startup. qwindows.dll is the
 # dangerous one: it is loaded by name at runtime, and its absence is what produces the "no Qt
 # platform plugin could be initialized" abort on machines without a Qt installation.
+# The Visual C++ runtime is the same trap once more: any machine that can build this has it in
+# System32, so an installer without it only fails for other people. 1.5.1 shipped that way.
 $required = @(
     'ecapplog.exe'
     'Qt5Core.dll'
@@ -168,13 +170,19 @@ $required = @(
     'Qt5Widgets.dll'
     'Qt5Network.dll'
     'platforms\qwindows.dll'
+    'MSVCP140.dll'
+    'MSVCP140_1.dll'
+    'VCRUNTIME140.dll'
+    'VCRUNTIME140_1.dll'
 )
 $missing = $required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $payload $_) -PathType Leaf) }
 if ($missing) {
     Die "the installer payload is missing:
 $(Indent ($missing -join "`n"))
-windeployqt did not run or did not stage everything. Reconfigure with
--DECAPPLOG_BUILD_INSTALLER=ON, rebuild the Release config, and re-run cpack."
+For a Qt file, windeployqt did not run or did not stage everything: reconfigure with
+-DECAPPLOG_BUILD_INSTALLER=ON, rebuild the Release config, and re-run cpack.
+For MSVCP140*.dll or VCRUNTIME140*.dll, CMake did not find the redistributable files of Visual
+Studio: look for a warning from InstallRequiredSystemLibraries when configuring."
 }
 Write-Host (Indent ($required -join "`n"))
 
