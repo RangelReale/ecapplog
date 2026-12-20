@@ -25,6 +25,7 @@
 #include <map>
 
 class QTimer;
+class UpdateNotifier;
 
 class Main_Category : public QObject
 {
@@ -171,4 +172,5 @@ private:
 	QMenu *_viewMenu;
 	QMenu *_filterMenu;
 	QMenu *_highlightMenu;	// rebuilt whenever the word list changes
+	UpdateNotifier *_updateNotifier;
 };

@@ -309,3 +309,8 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       prerelease: ${{ needs.check.outputs.prerelease }}
       title: ECAppLog ${{ needs.check.outputs.version }}
+      # update.json, which the app reads to tell its user of a newer version.
+      update-manifest: true
+      update-assets: |
+        windows-x86_64 ECAppLog-*-win64.exe
+        macos-universal ECAppLog-*-macOS-universal.dmg

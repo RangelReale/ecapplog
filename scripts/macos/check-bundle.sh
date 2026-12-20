@@ -15,6 +15,9 @@ MAIN="$APP/Contents/MacOS/ECAppLog"
 [ -f "$MAIN" ] || { echo "$MAIN is missing" >&2; exit 1; }
 [ -f "$APP/Contents/PlugIns/platforms/libqcocoa.dylib" ] \
     || { echo "the Qt platform plugin, libqcocoa.dylib, is missing" >&2; exit 1; }
+# Without one there is no https, and the update check fails while everything else works.
+ls "$APP"/Contents/PlugIns/tls/*.dylib > /dev/null 2>&1 \
+    || { echo "the Qt TLS plugins are missing" >&2; exit 1; }
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

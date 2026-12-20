@@ -172,6 +172,8 @@ $required = @(
     'Qt6Svg.dll'
     'platforms\qwindows.dll'
     'iconengines\qsvgicon.dll'
+    # Without it there is no https, and the update check fails while everything else works.
+    'tls\qschannelbackend.dll'
     'MSVCP140.dll'
     'MSVCP140_1.dll'
     'VCRUNTIME140.dll'

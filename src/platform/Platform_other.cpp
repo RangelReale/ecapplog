@@ -30,9 +30,12 @@ void orderShortcuts(QList<QKeySequence> &)
 	// Qt already lists the native sequence first.
 }
 
-void addAboutAction(QMainWindow *window, QMenu *, QAction *aboutAction)
+void addHelpActions(QMainWindow *window, QMenu *, const QList<QAction*> &updateActions,
+	QAction *aboutAction)
 {
 	QMenu *helpMenu = new QMenu("&Help", window);
+	helpMenu->addActions(updateActions);
+	helpMenu->addSeparator();
 	helpMenu->addAction(aboutAction);
 
 	window->menuBar()->addMenu(helpMenu);

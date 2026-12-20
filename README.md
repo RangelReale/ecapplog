@@ -43,6 +43,7 @@ Right-clicking the tabs and logs shows context menus with more options.
  * Try parse JSON from text selection in detail window (even if escaped)
  * Multi-line string values in the detail window's JSON are shown across lines, not as `\n` escapes
  * Resizable, reorderable log columns, remembered between runs
+ * Optional check for a newer version, once a day. It is off until `Check for updates automatically` is turned on, in the `Help` menu or on the Mac in the `ECAppLog` menu
 
 ## Protocol
 
