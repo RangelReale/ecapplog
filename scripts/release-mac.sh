@@ -6,6 +6,10 @@
 # the machine that built it and is blocked by Gatekeeper everywhere else, so a broken release
 # looks fine locally right up until someone else downloads it.
 #
+# Normally the release exists by the time this runs: pushing the tag makes .github/workflows/release.yml
+# publish it with the Windows installer, and this attaches the DMG to it. Without a release for the tag
+# it creates one, as a draft.
+#
 # Usually invoked as "make release" from the build directory.
 
 set -euo pipefail
@@ -132,14 +136,14 @@ remote_url=$(git remote get-url origin)
 repo=$(printf '%s' "$remote_url" | sed -E 's#^(git@github\.com:|https://github\.com/)##; s#\.git$##')
 [ -n "$repo" ] || die "could not derive owner/repo from remote '$remote_url'"
 
-# The branch has to reach origin as well as the tag. Pushing only the tag leaves the release
-# pointing at a commit that is not reachable from the branch, so the version bump never shows up in
-# the repository history.
-branch=$(git rev-parse --abbrev-ref HEAD)
-[ "$branch" != "HEAD" ] || die "detached HEAD — check out a branch before releasing"
-git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1 \
-    || die "branch '$branch' has no upstream — push it once with: git push -u origin $branch"
-unpushed=$(git rev-list --count '@{upstream}'..HEAD)
+dmg_name=$(basename "$DMG")
+release_exists=0
+if assets=$(gh release view "$TAG" --repo "$repo" --json assets --jq '.assets[].name' 2>/dev/null); then
+    release_exists=1
+    if printf '%s\n' "$assets" | grep -qxF -- "$dmg_name"; then
+        die "release $TAG already has an asset named $dmg_name — bump the version or delete it first"
+    fi
+fi
 
 create_tag=1
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
@@ -148,11 +152,36 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
     fi
     info "tag $TAG already exists at HEAD"
     create_tag=0
+elif [ "$release_exists" -eq 1 ]; then
+    die "release $TAG exists but its tag is not here — run: git fetch --tags && git checkout $TAG"
 fi
 
-if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
-    die "release $TAG already exists on $repo — bump the version or delete it first"
+if [ "$release_exists" -eq 1 ]; then
+    # Nothing to push: the tag was what started the release, and a checkout of the tag, which is a
+    # detached HEAD, is the right place to build from.
+    if [ "$ASSUME_YES" -eq 0 ]; then
+        printf '\nAbout to attach %s to the existing release %s of %s.\n' "$DMG" "$TAG" "$repo"
+        printf '\nContinue? [y/N] '
+        read -r reply
+        case "$reply" in
+            [yY]|[yY][eE][sS]) ;;
+            *) die "aborted" ;;
+        esac
+    fi
+    info "uploading $dmg_name to release $TAG"
+    gh release upload "$TAG" "$DMG" --repo "$repo"
+    info "attached to $TAG"
+    exit 0
 fi
+
+# The branch has to reach origin as well as the tag. Pushing only the tag leaves the release
+# pointing at a commit that is not reachable from the branch, so the version bump never shows up in
+# the repository history.
+branch=$(git rev-parse --abbrev-ref HEAD)
+[ "$branch" != "HEAD" ] || die "detached HEAD — check out a branch before releasing"
+git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1 \
+    || die "branch '$branch' has no upstream — push it once with: git push -u origin $branch"
+unpushed=$(git rev-list --count '@{upstream}'..HEAD)
 
 #
 # Confirm, then publish

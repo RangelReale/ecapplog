@@ -1,0 +1,115 @@
+# Written for this repository (`custom` in .github/personal-rules.yml), because the installer's
+# payload is verified before it is published, and the macOS package is not built here.
+name: Release
+
+# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, runs the full CI, builds the
+# Windows installer and publishes the GitHub release. The signed and notarized macOS package needs
+# a Developer ID that stays on the Mac: build it there, and scripts/release-mac.sh attaches it to
+# the release. To redo a failed run, re-run its failed jobs.
+run-name: Release ${{ github.ref_name }}
+
+on:
+  push:
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # The tag is on master and matches project(VERSION) in CMakeLists.txt.
+  check:
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.15.0
+    with:
+      version-files: CMakeLists.txt
+
+  # Every platform must pass CI before the release is published.
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  windows:
+    needs: check
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # aqtinstall runs through uvx.
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      # The runner image has no NSIS. Keeping it in the cache spares releases the Chocolatey feed,
+      # which is sometimes down for minutes at a time.
+      - name: Cache NSIS
+        id: nsis
+        uses: actions/cache@v6
+        with:
+          path: C:\Program Files (x86)\NSIS
+          key: nsis-${{ runner.os }}-1
+
+      # Checked by makensis.exe, not by the exit code: choco exits 0 after installing 0 packages
+      # when its feed is down.
+      - name: Install NSIS
+        if: steps.nsis.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          foreach ($attempt in 1..5) {
+            choco install nsis -y --no-progress
+            if (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe') { exit 0 }
+            Write-Host "NSIS install failed (attempt $attempt), retrying in 60 s"
+            Start-Sleep -Seconds 60
+          }
+          exit 1
+
+      - name: Put NSIS on the PATH
+        shell: pwsh
+        run: '"C:\Program Files (x86)\NSIS" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH'
+
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: .qt
+          key: qt-${{ runner.os }}-${{ hashFiles('scripts/setup.*') }}
+
+      - name: Download Qt
+        run: pwsh -File scripts/setup.ps1
+
+      - name: Configure
+        run: cmake --preset windows-ninja
+
+      - name: Build
+        run: cmake --build --preset windows-ninja
+
+      - name: Package
+        working-directory: build/windows-ninja
+        run: cpack -C Release
+
+      # An installer without a Qt DLL or platforms\qwindows.dll works wherever Qt is on the PATH
+      # and nowhere else, so nothing is published before this passes.
+      - name: Verify the payload and the version
+        shell: pwsh
+        run: scripts/release-win.ps1 -BuildDir build/windows-ninja -VerifyOnly
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: build/windows-ninja/ECAppLog-*-win64.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: [check, ci, windows]
+    permissions:
+      contents: write
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.15.0
+    with:
+      tag: ${{ needs.check.outputs.tag }}
+      version: ${{ needs.check.outputs.version }}
+      prerelease: ${{ needs.check.outputs.prerelease }}
+      title: ECAppLog ${{ needs.check.outputs.version }}
