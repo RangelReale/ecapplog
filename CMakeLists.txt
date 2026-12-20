@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.20.0)
 
-# Must be set before project(), otherwise the compiler probe bakes in the host SDK version
+# The release check takes the first "project" followed by parentheses in this file for the version, so
+# no comment above the real one may spell it that way.
+#
+# Must be set before the project command, otherwise the compiler probe bakes in the host SDK version
 # and the binary ends up requiring the exact macOS release it was built on. 11.0 matches the
 # LC_BUILD_VERSION minos of the bundled Qt 5.15 frameworks.
 # Tests for empty rather than DEFINED so that a pre-existing cache holding an empty value is
