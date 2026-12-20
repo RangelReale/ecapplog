@@ -1,0 +1,3 @@
+- The Mac package now runs on Intel Macs too, and on macOS 13 (Ventura) or later.
+- On the Mac, a toolbar in the title bar holds grouping, new window, new filter, Find, highlight, pause and clear.
+- Dark mode: on Windows, ECAppLog now follows the system's light or dark mode, and log colors that would be hard to read on a dark background are lightened.

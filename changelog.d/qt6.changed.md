@@ -1,0 +1,3 @@
+- On the Mac, ECAppLog now has the native look, with flat tabs, and starts with the system's font size instead of 16 points. A size picked in `View -> Font size` is kept.
+- On the Mac, a dialog stays on top of its window, so another app's window cannot come between them.
+- ECAppLog now uses Qt 6.

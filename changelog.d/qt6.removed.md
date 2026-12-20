@@ -1,0 +1,1 @@
+- Windows versions before Windows 10 version 1809 are no longer supported.

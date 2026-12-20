@@ -10,8 +10,10 @@ This is a Qt-based C++ desktop application, so it is cross-platform (Windows, Ma
 
 ## Requirements
 
-The released Mac package is signed, notarized, and built for Apple Silicon and macOS 15 (Sequoia)
-or later. Intel Macs need a build against an x86_64 Qt.
+Windows 10 (version 1809) or later, 64-bit.
+
+macOS 13 (Ventura) or later. The released package is signed and notarized, and runs on Apple Silicon
+and Intel Macs.
 
 ## Interface
 

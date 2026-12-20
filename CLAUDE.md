@@ -4,42 +4,48 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A networked logging GUI: a Qt 5.15 Widgets / C++17 desktop application that listens on TCP
+A networked logging GUI: a Qt 6 Widgets / C++17 desktop application that listens on TCP
 `localhost:13991` and displays log entries pushed to it by other programs. Cross-platform
 (Windows, macOS, Linux); macOS is the platform it is developed and released on here.
 
 The wire protocol is length-prefixed binary frames with JSON payloads, documented in
 `README.md` under Protocol. Docking is provided by Qt Advanced Docking System, fetched at
-configure time via `FetchContent` (tag 3.8.2) — the first configure of a build tree needs
+configure time via `FetchContent` (tag v5.1.1) — the first configure of a build tree needs
 network access.
 
 ## Commands
 
 | | Windows | macOS |
 | --- | --- | --- |
-| download Qt | `task qt` | `sh scripts/setup.sh` (only for the `macos` preset) |
-| build | `task build` | `cmake --build build-release` |
-| run | `task run` | `open build-release/bin/ECAppLog.app` |
-| package | `task setup`, `task setup:verify` | `cd build-release && cpack` |
+| download Qt | `task qt` | `sh scripts/setup.sh` |
+| build | `task build` | `cmake --build build-release --config Release` |
+| run | `task run` | `open build-release/bin/Release/ECAppLog.app` |
+| package | `task setup`, `task setup:verify` | `cd build-release && cpack -C Release` |
 
 The presets in `CMakePresets.json` (`windows`, `windows-ninja`, `macos`, `macos-release`, `linux`) build into
-`build/<preset>` against a Qt 5.15.2 that `scripts/setup.*` downloads into `$QT_ROOT` or `.qt/`.
-CI uses them, and `task` uses `windows`. The `macos` one is an unsigned Intel build for checking a
-change, because Qt never published an Apple Silicon 5.15; `macos-release` is the Apple Silicon one
-that the release workflow packages.
+`build/<preset>` against a Qt 6.10.3 that `scripts/setup.*` downloads into `$QT_ROOT` or `.qt/`. The
+version is pinned in both scripts and in the presets; change the three together. CI uses the presets,
+and `task` uses `windows`. Both macOS ones build for Apple Silicon and Intel; `macos` is unsigned, for
+checking a change, and `macos-release` is what the release workflow packages.
 
 ## Build and run
 
 ```sh
-cmake --build build-release            # builds build-release/bin/ECAppLog.app
+cmake --build build-release --config Release  # builds build-release/bin/Release/ECAppLog.app
 ```
 
 On Windows the tree is `build/windows/` instead and `Taskfile.yml` wraps this — `task build`,
 `task run`, `task setup`. See *Packaging and release (Windows)* below.
 
-Use the existing `build-release` tree. It is the one configured for packaging:
-`ECAPPLOG_BUILD_INSTALLER=ON`, `ECAPPLOG_NOTARIZE=ON`, and the Developer ID signing
-identity. The other `build*` directories are scratch and gitignored.
+`build-release` is the macOS tree for signed packages, made once with:
+
+```sh
+cmake --preset macos-release -B build-release \
+    -DECAPPLOG_MAC_SIGN_IDENTITY="Developer ID Application: ..." -DECAPPLOG_NOTARIZE=ON
+```
+
+A tree that was configured for Qt 5 cannot be reused, because CMake remembers the Qt it found: delete
+it. The other `build*` directories are scratch and gitignored.
 
 CMake options (`CMakeLists.txt` and `cmake/platform/macos/Options.cmake`): `ECAPPLOG_BUILD_INSTALLER`,
 `ECAPPLOG_WITH_DEBUG_MENUS`, `ECAPPLOG_BUILD_CONSOLE_EXE`,
@@ -167,17 +173,13 @@ shortcuts and the installer take the `.ico` compiled into the binary via `ecappl
 app's title bar and Alt-Tab entry take the `QIcon` from `AppIcon.h` and the `.qrc` PNGs. One looking
 right while the other looks wrong is the useful diagnostic, and it narrows the fix to one of them.
 
-### Two build-output gotchas
+### A build-output gotcha
 
 **After changing the version, rebuild before launching.** Reconfiguring regenerates
 `Contents/Info.plist` *after* the bundle was signed, so `codesign --verify` reports
 `invalid Info.plist` and macOS refuses to launch it with `Launchd job spawn failed`
-(POSIX 163). `touch src/main.cpp && cmake --build build-release` forces the relink that
+(POSIX 163). `touch src/main.cpp && cmake --build build-release --config Release` forces the relink that
 re-runs macdeployqt's signing step.
-
-`ERROR: Cannot resolve rpath "@rpath/libwebp.7.dylib"` lines during the build are
-pre-existing macdeployqt noise about image-format plugins that are pruned immediately
-afterwards. Not a failure.
 
 ## Releasing
 
@@ -187,12 +189,10 @@ and verifies the Windows installer, builds, signs and notarizes the macOS DMG, a
 GitHub release with both. `gh workflow run release.yml --ref <branch>` makes the packages as
 artifacts and publishes nothing; that DMG is signed ad hoc and named `-unsigned`.
 
-Two jobs make the DMG. `build-macos` uses the preset `macos-release` and Homebrew's `qt@5`, the only
-Apple Silicon build of 5.15 there is (Homebrew disables that formula on 2027-05-19), and holds no
-secrets. `sign-macos` gets the finished app and runs only `scripts/macos/*.sh`, **never anything the
+Two jobs make the DMG. `build-macos` uses the preset `macos-release` and holds no secrets. `sign-macos` gets the finished app and runs only `scripts/macos/*.sh`, **never anything the
 build made**: it can read the secrets, and that is what keeps a bad dependency away from the
-certificate. Homebrew's libraries are built for the macOS of the runner, so the runner image is what
-decides the oldest macOS the README can promise; `check-bundle.sh` prints it. The secrets live in the
+certificate. `check-bundle.sh` prints the oldest macOS that every piece was built for, which is what the
+README can promise. The secrets live in the
 GitHub environment `release`, which admits only `v*` tags:
 
 | Secret | Holds |
@@ -215,11 +215,11 @@ The release workflow does this; by hand it is for trying a package, or for a rel
 cannot run.
 
 ```sh
-cd build-release && cpack              # signed, notarized, stapled DMG
+cd build-release && cpack -C Release   # signed, notarized, stapled DMG
 ```
 
 Notarization needs network access and the `ecapplog-notary` notarytool keychain profile, and
-takes several minutes. For a local-only test image, `cpack -D CPACK_MAC_NOTARIZE=OFF` — that
+takes several minutes. For a local-only test image, `cpack -C Release -D CPACK_MAC_NOTARIZE=OFF` — that
 DMG is deliberately rejected by the release gate below, because an un-notarized DMG installs
 fine on the machine that built it and is blocked by Gatekeeper everywhere else.
 
@@ -252,7 +252,7 @@ Release` on the build and `-C Release` on `cpack` are not optional: `install()` 
 tasks always pass it.
 
 `scripts/release-win.ps1` is the counterpart to `release-mac.sh`, and gates on something
-different: not signing, but the payload being complete. An installer missing a `Qt5*.dll` or
+different: not signing, but the payload being complete. An installer missing a `Qt6*.dll` or
 `platforms\qwindows.dll` runs perfectly on the machine that built it, which has Qt on PATH,
 and dies everywhere else with "no Qt platform plugin could be initialized". The Visual C++ runtime
 DLLs are on the list for the same reason: every build machine has them in System32. It also checks
@@ -390,9 +390,22 @@ density rather than narrating what a line does.
 Menu text uses `&` mnemonics, so a literal `&` in dynamic text must be doubled (see
 `refreshHighlightMenu`). Settings go through `QSettings` under `com.rangelreale.ECAppLog`,
 and only `group_categories`, `font_size` and `log_columns` (the shared log column layout, as
-`QHeaderView::saveState` writes it) are persisted. macOS-only deviations, both in
-`src/platform/Platform_macos.cpp`: the Fusion style is forced (to get scrollable tabs) and the
-default font size is overridden to 16pt.
+`QHeaderView::saveState` writes it) are persisted.
+
+### The Mac layout
+
+The windows look the way the author's other Qt apps do on a Mac: the native style with `AppStyle` on
+top (flat tabs from the left, the current one in the accent colour), a `ToolBar` joined with the title
+bar, category headings in a tint of the accent colour (`TintedLabel`), and modal dialogs attached to
+their window (`AttachedDialogs_macos.mm`). `Platform::macLayout()` turns all of it on but the last.
+
+**All but the AppKit part is shared code, on purpose**: every pull request compiles it, and it can be
+looked at without a Mac by making `Platform_other.cpp` return true there and call
+`app.setStyle(new AppStyle)` - a trial edit, not to be committed. Colours come from the palette when
+painting, never stored, because the system can go from light to dark while the application runs.
+
+`TabWidget` asks for scroll buttons and for names that are not shortened by itself. Those used to come
+from forcing the Fusion style; the macOS one squeezes the tabs instead.
 
 One name collision to keep straight: **two unrelated things are called "highlight"** — the
 `Highlight` word list (`View → Highlight`) and the transient find-result row state

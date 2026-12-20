@@ -1,0 +1,1 @@
+- Updating with the Windows installer now removes the files of the installed version first, instead of leaving unused ones behind.
