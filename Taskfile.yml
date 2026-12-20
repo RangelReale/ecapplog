@@ -7,14 +7,11 @@
 version: '3'
 
 vars:
-  # The tree CLAUDE.md calls build-release on macOS. On Windows there is one tree and
-  # it is already configured with ECAPPLOG_BUILD_INSTALLER=ON.
-  BUILD_DIR: build
-  QT_PREFIX: M:/Qt/Qt5/5.15.2/msvc2019_64
-  GENERATOR: Visual Studio 17 2022
-  ARCH: x64
+  # The preset, which also names the build tree. CLAUDE.md calls the macOS one build-release.
+  PRESET: windows
+  BUILD_DIR: build/{{.PRESET}}
   # Never omit this. The Visual Studio generator is multi-config, the install() rules in
-  # src/CMakeLists.txt are CONFIGURATIONS Release, and DeployQt.cmake installs the
+  # cmake/platform/windows are CONFIGURATIONS Release, and DeployQt.cmake installs the
   # hardcoded deployqt_Release directory - so packaging any other config produces an
   # installer that builds without complaint and contains nothing.
   CONFIG: Release
@@ -38,18 +35,21 @@ tasks:
       - 'echo {{.VERSION}}'
     silent: true
 
+  qt:
+    desc: Downloads the prebuilt Qt into $QT_ROOT or .qt/ (no-op once it is there; needs uv)
+    platforms: [windows]
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+
   configure:
     desc: Configures the CMake build tree (no-op once it exists; --force to redo)
     platforms: [windows]
+    deps: [qt]
     cmds:
       # The first configure of a fresh tree needs network access: the docking system is
-      # pulled in with FetchContent at configure time.
-      - >-
-        cmake -S . -B {{.BUILD_DIR}}
-        -G "{{.GENERATOR}}" -A {{.ARCH}}
-        -DCMAKE_PREFIX_PATH={{.QT_PREFIX}}
-        -DECAPPLOG_BUILD_INSTALLER=ON
-        -DECAPPLOG_BUILD_CONSOLE_EXE=ON
+      # pulled in with FetchContent at configure time. --fresh because CMake caches the Qt it
+      # found, so a changed QT_ROOT would otherwise be ignored.
+      - cmake --fresh --preset {{.PRESET}}
     status:
       - test -f {{.BUILD_DIR}}/CMakeCache.txt
 
@@ -63,7 +63,7 @@ tasks:
       - cmake --build {{.BUILD_DIR}} --config {{.CONFIG}}
 
   setup:
-    desc: Builds the Windows setup executable into build/
+    desc: Builds the Windows setup executable into build/windows/
     platforms: [windows]
     deps: [build]
     cmds:

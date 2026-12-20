@@ -69,6 +69,18 @@ set(IDENTIFIER ${PROJECT_NAME})
 #
 # Find Packages
 #
+# The presets name Qt's folder below a root in aqtinstall's layout, for example 5.15.2/msvc2019_64.
+# The root is the QT_ROOT environment variable, for a Qt folder that several projects share, or else
+# .qt/ in the repository; scripts/setup.* download Qt into the same root. Configuring without a
+# preset leaves this unset, and Qt is found through CMAKE_PREFIX_PATH as before.
+if(ECAPPLOG_QT_SUBDIR)
+    if(NOT "$ENV{QT_ROOT}" STREQUAL "")
+        file(TO_CMAKE_PATH "$ENV{QT_ROOT}" _qt_root)
+    else()
+        set(_qt_root "${CMAKE_CURRENT_SOURCE_DIR}/.qt")
+    endif()
+    list(PREPEND CMAKE_PREFIX_PATH "${_qt_root}/${ECAPPLOG_QT_SUBDIR}")
+endif()
 set(QT5_COMPONENTS Widgets Network)
 if (UNIX AND NOT APPLE)
     include_directories(${Qt5Gui_PRIVATE_INCLUDE_DIRS})
