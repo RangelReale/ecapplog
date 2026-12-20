@@ -1,1 +1,0 @@
-- The Windows installer now includes the Visual C++ runtime, so ECAppLog starts on PCs that do not have it installed.
