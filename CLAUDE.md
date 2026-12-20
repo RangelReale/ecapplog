@@ -231,7 +231,8 @@ tasks always pass it.
 `scripts/release-win.ps1` is the counterpart to `release-mac.sh`, and gates on something
 different: not signing, but the payload being complete. An installer missing a `Qt5*.dll` or
 `platforms\qwindows.dll` runs perfectly on the machine that built it, which has Qt on PATH,
-and dies everywhere else with "no Qt platform plugin could be initialized". It also checks
+and dies everywhere else with "no Qt platform plugin could be initialized". The Visual C++ runtime
+DLLs are on the list for the same reason: every build machine has them in System32. It also checks
 the version baked into the packaged exe, which silently drifted from the project version
 once. It confirms on stdin, so `task release` passes `-Yes` and asks for confirmation itself.
 
