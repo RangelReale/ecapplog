@@ -1,9 +1,9 @@
 # personal-rules: what this repository opted into. /personal-rules:check audits against it, and
 # the always-on rules read `stage` to decide how work reaches master.
-version: 0.15.0             # personal-rules version last applied
+version: 0.18.0             # personal-rules version last applied
 stage: established          # early: merge locally, no CI | established: PR-only master, CI result required
 language: cpp               # the main language, which holds the version: android | rust | go | cpp | none
-features: [ci, release, changelog, license]   # any of: ci, release, changelog, dependabot, license, update-check
+features: [ci, release, changelog, license, update-check]   # any of: ci, release, changelog, dependabot, license, update-check
 release-environment: release  # GitHub environment with the Developer ID and the notary key
 custom: [release]           # release.yml verifies the installer, and signs and notarizes the DMG
 components: []
