@@ -32,8 +32,13 @@ if(_prune)
 
     # Removing sealed resources invalidates the signature macdeployqt just applied, so re-seal
     # the bundle. Nested code is untouched and keeps its own valid signature.
+    if(SIGN_IDENTITY STREQUAL "-")
+        set(_options "")
+    else()
+        set(_options --options runtime --timestamp)
+    endif()
     execute_process(
-        COMMAND codesign --force --options runtime --timestamp
+        COMMAND codesign --force ${_options}
                 --sign "${SIGN_IDENTITY}" "${BUNDLE}"
         RESULT_VARIABLE _rc
         ERROR_VARIABLE _err)

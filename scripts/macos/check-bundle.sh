@@ -1,0 +1,59 @@
+#!/bin/sh
+# Checks that ecapplog.app carries every library it loads.
+#
+#   sh scripts/macos/check-bundle.sh <app bundle>
+#
+# The machine that builds the package has Homebrew's Qt, so a library that macdeployqt missed still
+# loads there and is missing everywhere else. Starting the app proves nothing about that; reading the
+# paths does.
+
+set -eu
+
+[ $# -eq 1 ] || { echo "usage: sh scripts/macos/check-bundle.sh <app bundle>" >&2; exit 2; }
+APP=$1
+MAIN="$APP/Contents/MacOS/ecapplog"
+
+[ -f "$MAIN" ] || { echo "$MAIN is missing" >&2; exit 1; }
+[ -f "$APP/Contents/PlugIns/platforms/libqcocoa.dylib" ] \
+    || { echo "the Qt platform plugin, libqcocoa.dylib, is missing" >&2; exit 1; }
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+find "$APP/Contents" -type f | while IFS= read -r file; do
+    case "$(file -b "$file")" in Mach-O*) printf '%s\n' "$file" ;; esac
+done > "$WORK/files"
+
+: > "$WORK/problems"
+while IFS= read -r file; do
+    # The first line names the file, and a library lists its own install name first.
+    own=$(otool -D "$file" | sed -n 2p)
+    otool -L "$file" | sed -n 's/^[[:space:]]*\(.*\) (compatibility.*$/\1/p' > "$WORK/libraries"
+    while IFS= read -r library; do
+        [ "$library" != "$own" ] || continue
+        case "$library" in
+            /usr/lib/*|/System/Library/*) continue ;;
+            @executable_path/*) path="$APP/Contents/MacOS/${library#@executable_path/}" ;;
+            @loader_path/*) path="$(dirname "$file")/${library#@loader_path/}" ;;
+            @rpath/*) path="$APP/Contents/Frameworks/${library#@rpath/}" ;;
+            *) path= ;;
+        esac
+        if [ -z "$path" ] || [ ! -e "$path" ]; then
+            printf '%s needs %s\n' "${file#"$APP"/}" "$library" >> "$WORK/problems"
+        fi
+    done < "$WORK/libraries"
+done < "$WORK/files"
+
+if [ -s "$WORK/problems" ]; then
+    echo "Not in the bundle, so missing on any other Mac:" >&2
+    cat "$WORK/problems" >&2
+    exit 1
+fi
+echo "$(wc -l < "$WORK/files" | tr -d ' ') binaries, every library they load is in the bundle or in macOS"
+
+# The newest macOS that any piece was built for. Homebrew builds its libraries for the macOS they are
+# installed on, so this follows the runner image rather than CMAKE_OSX_DEPLOYMENT_TARGET.
+newest=$(while IFS= read -r file; do
+    otool -l "$file" | awk '/LC_BUILD_VERSION/ { on = 1 } on && $1 == "minos" { print $2; on = 0 }'
+done < "$WORK/files" | sort -t. -k1,1n -k2,2n | tail -1)
+echo "newest macOS a piece was built for: $newest"
