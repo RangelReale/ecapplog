@@ -52,8 +52,7 @@ tasks:
       - cmake --fresh --preset {{.PRESET}}
       - cmake -E touch {{.BUILD_DIR}}/configured.stamp
     # Also configures again when the presets change, because a build tree keeps the Qt it was made
-    # with. Times rather than checksums: those live in a .task/ folder outside the build tree, and
-    # would call a deleted tree configured.
+    # with. Times rather than checksums, so that a deleted tree is never called configured.
     method: timestamp
     sources:
       - CMakePresets.json
