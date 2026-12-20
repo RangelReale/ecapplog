@@ -6,9 +6,22 @@
 
 #define NOMINMAX
 
+#include <QLabel>
 #include <QTabWidget>
 
 class QToolButton;
+
+// A heading on a band in a light tint of the accent colour. The colours are worked out when it paints
+// instead of being put into its palette, so they follow the system from light to dark.
+class TintedLabel : public QLabel
+{
+    Q_OBJECT
+public:
+    using QLabel::QLabel;
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+};
 
 class TabWidget : public QTabWidget
 {

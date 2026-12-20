@@ -18,8 +18,10 @@ namespace Platform {
 // Style and icon of the whole application. Called once, before the first window is created.
 void setupApplication(QApplication &app);
 
-// Point size the interface starts with until the user picks another one.
-int defaultFontSize();
+// Whether the windows follow the Mac layout: a toolbar in the title bar, flat tab strips and category
+// headings in a tint of the accent colour. The shared code asks this instead of asking which
+// platform it runs on, so the whole layout can be looked at anywhere by returning true.
+bool macLayout();
 
 // Puts the sequence the platform's users expect first, since that is the one a menu shows.
 void orderShortcuts(QList<QKeySequence> &shortcuts);

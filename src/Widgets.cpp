@@ -1,17 +1,58 @@
 #include "Widgets.h"
+#include "platform/Platform.h"
 
 #include <QTabBar>
 #include <QAction>
 #include <QEvent>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPointer>
+#include <QStyle>
 #include <QToolButton>
 #include <QWheelEvent>
 
 // One mouse wheel notch, in the eighths of a degree that QWheelEvent::angleDelta
 // reports. One notch pans the strip by one tab.
 #define WHEEL_STEP 120
+
+// How much of the accent colour a TintedLabel mixes into the window colour.
+#define TINT_STRENGTH 0.20
+
+void TintedLabel::paintEvent(QPaintEvent *event)
+{
+	const QColor window = palette().color(QPalette::Active, QPalette::Window);
+	// the active group, so the band keeps its colour while another window is in front
+	const QColor accent = palette().color(QPalette::Active, QPalette::Highlight);
+	const auto mix = [](int from, int to) { return qRound(from + ((to - from) * TINT_STRENGTH)); };
+
+	QPainter painter(this);
+	painter.fillRect(rect(), QColor(mix(window.red(), accent.red()), mix(window.green(), accent.green()),
+		mix(window.blue(), accent.blue())));
+	painter.end();
+
+	QLabel::paintEvent(event);
+}
+
+namespace {
+
+// The Windows 11 style draws the menu arrow over the end of the text, so this leaves it room - on both
+// sides, because the text is centred. Through sizeHint, since that is all a QTabWidget asks of the
+// widget in its corner. The flat button of the Mac layout gets its room from AppStyle.
+class TabListButton : public QToolButton
+{
+public:
+	using QToolButton::QToolButton;
+
+	QSize sizeHint() const override
+	{
+		const QSize hint = QToolButton::sizeHint();
+		if (autoRaise()) return hint;
+		return hint + QSize(2 * style()->pixelMetric(QStyle::PM_MenuButtonIndicator, nullptr, this), 0);
+	}
+};
+
+}
 
 TabWidget::TabWidget(QWidget *parent) : QTabWidget(parent)
 {
@@ -22,6 +63,9 @@ TabWidget::TabWidget(QWidget *parent) : QTabWidget(parent)
     // so a strip that overflows scrolls on every platform.
     setUsesScrollButtons(true);
     setElideMode(Qt::ElideNone);
+
+    // Without the frame that the macOS style draws around the pages.
+    setDocumentMode(Platform::macLayout());
 }
 
 // Once the strip overflows it scrolls, and whatever sits off the end is easy to forget
@@ -36,9 +80,12 @@ void TabWidget::enableTabList()
     // Framed rather than flat: the strip already has the red per-tab count badges in
     // it, and a bare number next to those reads as one more badge instead of
     // something to click.
-    _tabList = new QToolButton(this);
+    _tabList = new TabListButton(this);
     _tabList->setPopupMode(QToolButton::InstantPopup);
     _tabList->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    // The Mac layout has no framed buttons, and draws the arrow beside the number, which is enough to
+    // tell it from a badge.
+    _tabList->setAutoRaise(Platform::macLayout());
 
     // Categories appear and disappear as logs arrive, so the list is built when it is
     // asked for rather than kept in sync with the strip.

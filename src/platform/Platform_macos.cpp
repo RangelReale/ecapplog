@@ -1,18 +1,13 @@
 #include "Platform.h"
+#include "AttachedDialogs_macos.h"
+#include "../AppStyle.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QMainWindow>
 #include <QMenu>
-#include <QStyleFactory>
 
 #include <algorithm>
-
-namespace {
-
-const int MAC_DEFAULT_FONT_SIZE = 16;
-
-}
 
 namespace Platform {
 
@@ -26,15 +21,16 @@ void setupApplication(QApplication &app)
 	// than every neighbouring icon. macOS loses nothing here: it takes the Dock and Finder icon from
 	// the bundle, and does not draw a window icon in title bars at all.
 
-	// Use "fusion" style on Mac to have scrollable tabs in QTabWidget
-	app.setStyle(QStyleFactory::create("Fusion"));
+	// The native style, with tab strips of our own on top. It replaces Fusion, which was only here
+	// because the native tabs did not scroll; TabWidget asks for that itself now.
+	app.setStyle(new AppStyle);
+
+	installAttachedDialogs(app);
 }
 
-// macOS is the only platform whose font we override: the system font reads small next to the Fusion
-// style substituted above. Everywhere else the platform font is the right starting point.
-int defaultFontSize()
+bool macLayout()
 {
-	return MAC_DEFAULT_FONT_SIZE;
+	return true;
 }
 
 void orderShortcuts(QList<QKeySequence> &shortcuts)

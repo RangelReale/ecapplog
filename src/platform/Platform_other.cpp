@@ -3,7 +3,6 @@
 
 #include <QAction>
 #include <QApplication>
-#include <QFontInfo>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
@@ -21,11 +20,9 @@ void setupApplication(QApplication &app)
 	app.setWindowIcon(appIcon());
 }
 
-int defaultFontSize()
+bool macLayout()
 {
-	// QFontInfo resolves the size actually in use, unlike QFont::pointSize(), which returns -1 when
-	// the platform font is specified in pixels (see the note in MainWindow::menuViewFont).
-	return QFontInfo(qApp->font()).pointSize();
+	return false;
 }
 
 void orderShortcuts(QList<QKeySequence> &)

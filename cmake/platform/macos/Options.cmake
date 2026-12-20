@@ -1,3 +1,9 @@
+# Objective-C++, for the AppKit code in src/platform. Enabled here because a language has to be enabled
+# in the top folder, after the project command, and this file is included there.
+set(CMAKE_OBJCXX_STANDARD 17)
+set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+enable_language(OBJCXX)
+
 # Signing and notarization options, included before anything reads them.
 option(ECAPPLOG_DISABLE_XCODE_CODESIGNING "Disable codesigning in XCode" OFF)
 option(ECAPPLOG_NOTARIZE "Notarize and staple the package (needs network + credentials)" OFF)

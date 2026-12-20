@@ -26,6 +26,12 @@ set(SRCS
 	LogDelegate.h
 	LogDelegate.cpp
 	AppIcon.h
+	AppStyle.h
+	AppStyle.cpp
+	LineIcon.h
+	LineIcon.cpp
+	ToolBar.h
+	ToolBar.cpp
 	Util.h
 )
 
