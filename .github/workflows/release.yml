@@ -108,10 +108,9 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # The app for Apple Silicon, signed ad hoc. No secret is in reach of this job, which runs code from
-  # Homebrew, GitHub and this repository. macos-15: Qt 5.15 links the AGL framework, which later
-  # macOS SDKs no longer have, and Homebrew's libraries are built for the macOS of the runner, so a
-  # newer image would also narrow which Macs the package was built for.
+  # The app for Apple Silicon and Intel, signed ad hoc. No secret is in reach of this job, which runs
+  # code that others wrote. macos-15: an SDK of macOS 26 would give the windows the look of that
+  # version, which nothing here is drawn for yet.
   build-macos:
     needs: check
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.check.result == 'success') }}
@@ -122,12 +121,20 @@ jobs:
         with:
           persist-credentials: false
 
-      # Qt never published an Apple Silicon build of 5.15, so this one is Homebrew's.
-      - name: Install Qt and Ninja
-        run: |
-          brew install qt@5
-          command -v ninja || brew install ninja
-          brew list --versions qt@5
+      # aqtinstall runs through uvx.
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Install Ninja
+        run: command -v ninja || brew install ninja
+
+      - name: Cache Qt
+        uses: actions/cache@v6
+        with:
+          path: .qt
+          key: qt-${{ runner.os }}-${{ hashFiles('scripts/setup.*') }}
+
+      - name: Download Qt
+        run: sh scripts/setup.sh
 
       - name: Configure
         run: cmake --preset macos-release
@@ -140,6 +147,7 @@ jobs:
           cmake --install build/macos-release --config Release --prefix "$PWD/stage"
           sh scripts/macos/sign.sh stage/ECAppLog.app -
           sh scripts/macos/check-bundle.sh stage/ECAppLog.app
+          lipo stage/ECAppLog.app/Contents/MacOS/ECAppLog -verify_arch arm64 x86_64
 
       - name: Start the app
         timeout-minutes: 3
@@ -227,7 +235,7 @@ jobs:
           suffix=
           [ "$SIGNING" = developer-id ] || suffix=-unsigned
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "DMG=ECAppLog-$version-macOS-arm64$suffix.dmg" >> "$GITHUB_ENV"
+          echo "DMG=ECAppLog-$version-macOS-universal$suffix.dmg" >> "$GITHUB_ENV"
 
       # A keychain of its own, with a random password, holds the certificate for this job only.
       - name: Import the signing certificate

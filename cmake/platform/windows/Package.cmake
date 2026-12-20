@@ -4,6 +4,10 @@ set(CPACK_COMPONENT_main_REQUIRED ON)
 
 set(CPACK_GENERATOR "NSIS")
 
+# The installer only adds files, so without this an update from a version built with another Qt leaves
+# that Qt's libraries and plugins in the folder for good.
+set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+
 set(CPACK_NSIS_PACKAGE_NAME ${APP_NAME})
 set(CPACK_NSIS_DISPLAY_NAME ${APP_NAME})
 set(CPACK_NSIS_URL_INFO_ABOUT ${APP_URL})

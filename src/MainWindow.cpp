@@ -5,6 +5,8 @@
 #include "LogDelegate.h"
 #include "DetailWindow.h"
 #include "FindDialog.h"
+#include "LineIcon.h"
+#include "ToolBar.h"
 #include "Widgets.h"
 #include "platform/Platform.h"
 
@@ -25,6 +27,7 @@
 #include <QVariant>
 #include <QMetaType>
 #include <QClipboard>
+#include <QFontInfo>
 #include <QLabel>
 #include <QBoxLayout>
 #include <QListIterator>
@@ -40,7 +43,7 @@
 
 // Font size bounds offered by View -> Font size, and how much larger a category header is drawn
 // than the log text below it. The lower bound has to stay below the smallest platform font size we
-// might adopt as a default (Windows uses 9pt), otherwise Platform::defaultFontSize() gets clamped upwards.
+// might adopt as a default (Windows uses 9pt), otherwise defaultFontSize() gets clamped upwards.
 #define MIN_FONT_SIZE			8
 #define MAX_FONT_SIZE			98
 #define HEADER_FONT_OFFSET		4
@@ -64,6 +67,14 @@
 #define TEXT_COLUMN_MIN_CHARS		24
 
 namespace {
+
+// Point size the interface starts with until the user picks another one: the system's. QFontInfo
+// resolves the size actually in use, unlike QFont::pointSize(), which returns -1 when the platform
+// font is specified in pixels (see the note in MainWindow::menuViewFont).
+int defaultFontSize()
+{
+	return QFontInfo(qApp->font()).pointSize();
+}
 
 // Binds every key sequence the platform defines for a standard action, not just the first one:
 // Qt lists F3 ahead of Cmd+G for FindNext, so setShortcut() alone would leave a Mac without the
@@ -104,7 +115,7 @@ int categoryRank(const QString &categoryName)
 MainWindow *MainWindow::self;
 
 MainWindow::MainWindow(QWidget *parent) :
-	QMainWindow(parent), _applicationlist(), _dockCount(0), _fontSize(Platform::defaultFontSize()),
+	QMainWindow(parent), _applicationlist(), _dockCount(0), _fontSize(defaultFontSize()),
 	_rootWindow(nullptr), _data(), _server(), _findText(), _findCaseSensitive(false),
 	_lastLogView(), _findHighlightView(), _findHighlightIndex(), _findHighlightShown(false),
 	_logColumnState(), _logColumnSaveTimer(nullptr), _highlight(), _highlightMenu(nullptr)
@@ -132,7 +143,7 @@ MainWindow::MainWindow(QWidget *parent) :
 	_data.setGroupCategories(settings.value("group_categories", false).toBool());
 	// clamped to the range menuViewFont offers, so a hand-edited value cannot produce an
 	// unusable window
-	_fontSize = qBound(MIN_FONT_SIZE, settings.value("font_size", Platform::defaultFontSize()).toInt(),
+	_fontSize = qBound(MIN_FONT_SIZE, settings.value("font_size", defaultFontSize()).toInt(),
 		MAX_FONT_SIZE);
 	// Not validated here the way the two above are: QHeaderView::restoreState checks the blob it is
 	// given against the column count and refuses anything it does not recognise, and applyLogColumns
@@ -190,13 +201,13 @@ MainWindow::MainWindow(QWidget *parent) :
 
 	// menu: EDIT
 	QMenu *editMenu = new QMenu("&Edit", this);
-	editMenu->addAction("&Clear", this, &MainWindow::menuEditClear);
+	QAction *editClear = editMenu->addAction("&Clear", this, &MainWindow::menuEditClear);
 	editMenu->addSeparator();
 	QAction *editPause = editMenu->addAction("&Pause", this, &MainWindow::menuEditPause);
 	editPause->setCheckable(true);
 	editMenu->addSeparator();
-	setStandardShortcuts(editMenu->addAction("&Find...", this, &MainWindow::menuEditFind),
-		QKeySequence::Find);
+	QAction *editFind = editMenu->addAction("&Find...", this, &MainWindow::menuEditFind);
+	setStandardShortcuts(editFind, QKeySequence::Find);
 	setStandardShortcuts(editMenu->addAction("Find &next", this, &MainWindow::menuEditFindNext),
 		QKeySequence::FindNext);
 	setStandardShortcuts(editMenu->addAction("Find &previous", this, &MainWindow::menuEditFindPrevious),
@@ -215,7 +226,7 @@ MainWindow::MainWindow(QWidget *parent) :
 	_viewMenu->addMenu(_highlightMenu);
 	refreshHighlightMenu();
 	_viewMenu->addSeparator();
-	_viewMenu->addAction("&New window", this, &MainWindow::menuViewNewWindow);
+	QAction *viewNewWindow = _viewMenu->addAction("&New window", this, &MainWindow::menuViewNewWindow);
     _viewMenu->addAction("&Font size", this, &MainWindow::menuViewFont);
 	_viewMenu->addSeparator();
 
@@ -223,7 +234,7 @@ MainWindow::MainWindow(QWidget *parent) :
 
 	// menu: FILTER
 	_filterMenu = new QMenu("&Filter", this);
-	_filterMenu->addAction("&New filter", this, &MainWindow::menuFilterNew);
+	QAction *filterNew = _filterMenu->addAction("&New filter", this, &MainWindow::menuFilterNew);
 	_filterMenu->addSeparator();
 
 	menuBar()->addMenu(_filterMenu);
@@ -245,6 +256,25 @@ MainWindow::MainWindow(QWidget *parent) :
 	aboutAction->setMenuRole(QAction::AboutRole);
 	connect(aboutAction, &QAction::triggered, this, &MainWindow::menuHelpAbout);
 	Platform::addAboutAction(this, editMenu, aboutAction);
+
+	if (Platform::macLayout())
+	{
+		// An action of its own: the one in the Highlight menu is made anew with every change of the
+		// word list. The shortcut stays with that one, since two actions sharing it would disable it.
+		QAction *highlightAdd = new QAction("&Highlight...", this);
+		connect(highlightAdd, &QAction::triggered, this, &MainWindow::menuViewHighlightAdd);
+
+		viewGroupCategories->setIcon(lineIcon(LineIcon::Group));
+		viewNewWindow->setIcon(lineIcon(LineIcon::Window));
+		filterNew->setIcon(lineIcon(LineIcon::Filter));
+		highlightAdd->setIcon(lineIcon(LineIcon::Highlight));
+		editPause->setIcon(lineIcon(LineIcon::Pause));
+		editClear->setIcon(lineIcon(LineIcon::Clear));
+
+		addToolBar(new ToolBar({ viewGroupCategories, viewNewWindow, filterNew }, editFind,
+			{ highlightAdd, editPause, editClear }, this));
+		setUnifiedTitleAndToolBarOnMac(true);
+	}
 
 	// initialization
 	createWindow();
@@ -301,7 +331,7 @@ QTabWidget *MainWindow::createWindow()
 	connect(tabs, SIGNAL(tabCloseRequested(int)), this, SLOT(applicationTabClose(int)));
 	connect(tabs->tabBar(), SIGNAL(customContextMenuRequested(const QPoint &)), this, SLOT(applicationTabBarContextMenu(const QPoint &)));
 
-	ads::CDockWidget* dockWindow = new ads::CDockWidget(QString("Window%1").arg(++_dockCount));
+	ads::CDockWidget* dockWindow = new ads::CDockWidget(_dockManager, QString("Window%1").arg(++_dockCount));
 	if (!_rootWindow) _rootWindow = dockWindow;
 	dockWindow->setWidget(tabs);
 	_dockManager->addDockWidget(ads::RightDockWidgetArea, dockWindow);
@@ -1172,21 +1202,22 @@ void MainWindow::onNewCategory(const QString &appName, const QString &categoryNa
 	layout->setSpacing(0);
 	categoryParent->setLayout(layout);
 	
-	QLabel *categoryLabel = new QLabel(categoryName);
+	const bool tinted = Platform::macLayout();
+	QLabel *categoryLabel = tinted ? new TintedLabel(categoryName) : new QLabel(categoryName);
 	category->header = categoryLabel;
 	categoryLabel->setAlignment(Qt::AlignCenter);
 	categoryLabel->setStyleSheet("QLabel {padding: 4px 0;}");
 	QFont font = categoryLabel->font();
 	font.setPointSize(_fontSize + HEADER_FONT_OFFSET);
 	categoryLabel->setFont(font);
-	QPalette palette = categoryLabel->palette();	
-	palette.setColor(categoryLabel->foregroundRole(), QColor(Qt::white));
-	palette.setColor(categoryLabel->backgroundRole(), QColor(Qt::darkBlue));
-	// TODO: copy colors from button
-	//palette.setColor(categoryLabel->foregroundRole(), qApp->style()->standardPalette().color(QPalette::Active, QPalette::ButtonText));
-	//palette.setColor(categoryLabel->backgroundRole(), qApp->style()->standardPalette().color(QPalette::Active, QPalette::Button));
-	categoryLabel->setPalette(palette);
-	categoryLabel->setAutoFillBackground(true);
+	if (!tinted)
+	{
+		QPalette palette = categoryLabel->palette();
+		palette.setColor(categoryLabel->foregroundRole(), QColor(Qt::white));
+		palette.setColor(categoryLabel->backgroundRole(), QColor(Qt::darkBlue));
+		categoryLabel->setPalette(palette);
+		categoryLabel->setAutoFillBackground(true);
+	}
 
 	layout->addWidget(categoryLabel);
 	layout->addSpacing(6);
@@ -1206,7 +1237,9 @@ void MainWindow::onNewCategory(const QString &appName, const QString &categoryNa
 		}
 	}
 	idx = app->categories->insertTab(idx, categoryParent, categoryName);
-	category->logsamount->setStyleSheet("QLabel{border-radius: 25px; background: red; color: white;}");
+	category->logsamount->setStyleSheet(tinted
+		? "QLabel{border-radius: 6px; padding: 1px 5px; background: red; color: white;}"
+		: "QLabel{border-radius: 25px; background: red; color: white;}");
 	category->logsamount->setAlignment(Qt::AlignCenter);
 	app->categories->tabBar()->setTabButton(idx, QTabBar::RightSide, category->logsamount);
 }

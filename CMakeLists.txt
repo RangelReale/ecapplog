@@ -4,12 +4,12 @@ cmake_minimum_required(VERSION 3.20.0)
 # no comment above the real one may spell it that way.
 #
 # Must be set before the project command, otherwise the compiler probe bakes in the host SDK version
-# and the binary ends up requiring the exact macOS release it was built on. 11.0 matches the
-# LC_BUILD_VERSION minos of the bundled Qt 5.15 frameworks.
+# and the binary ends up requiring the exact macOS release it was built on. 13.0 is the oldest macOS
+# that Qt 6.10 supports, and what its frameworks were built for.
 # Tests for empty rather than DEFINED so that a pre-existing cache holding an empty value is
 # corrected too; an explicit -DCMAKE_OSX_DEPLOYMENT_TARGET=... is still respected.
 if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
 project(ECAppLog LANGUAGES CXX VERSION 1.5.3)
@@ -70,7 +70,7 @@ set(IDENTIFIER ${PROJECT_NAME})
 #
 # Find Packages
 #
-# The presets name Qt's folder below a root in aqtinstall's layout, for example 5.15.2/msvc2019_64.
+# The presets name Qt's folder below a root in aqtinstall's layout, for example 6.10.3/msvc2022_64.
 # The root is the QT_ROOT environment variable, for a Qt folder that several projects share, or else
 # .qt/ in the repository; scripts/setup.* download Qt into the same root. Configuring without a
 # preset leaves this unset, and Qt is found through CMAKE_PREFIX_PATH as before.
@@ -82,15 +82,7 @@ if(ECAPPLOG_QT_SUBDIR)
     endif()
     list(PREPEND CMAKE_PREFIX_PATH "${_qt_root}/${ECAPPLOG_QT_SUBDIR}")
 endif()
-set(QT5_COMPONENTS Widgets Network)
-if (UNIX AND NOT APPLE)
-    include_directories(${Qt5Gui_PRIVATE_INCLUDE_DIRS})
-endif()
-if (APPLE)
-    # Hack for QtDebus dependency not being added in installer
-    LIST(APPEND QT5_COMPONENTS DBus)
-endif()
-find_package(Qt5 COMPONENTS ${QT5_COMPONENTS} REQUIRED)
+find_package(Qt6 COMPONENTS Widgets Network Svg REQUIRED)
 
 #
 # External Dependencies
@@ -99,10 +91,9 @@ include(FetchContent)
 FetchContent_Declare(
   ads
   GIT_REPOSITORY https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System
-  GIT_TAG        3.8.2
+  GIT_TAG        v5.1.1
 )
 
-set(ADS_VERSION 3.8.2)
 set(BUILD_STATIC ON CACHE BOOL "Build static")
 set(BUILD_EXAMPLES OFF CACHE BOOL "Don't build dock examples")
 FetchContent_GetProperties(ads)

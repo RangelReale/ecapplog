@@ -22,6 +22,30 @@
 // are chosen to read against a light background.
 #define HIGHLIGHT_BG_COLOR	QColor(255, 236, 160)
 
+// How far apart, in levels of grey out of 255, a text and what is behind it have to be.
+#define MIN_TEXT_CONTRAST	90
+
+// The colour to draw a text in on a dark window. The priority colours, and the ones a program sends
+// along, are picked for a light background: the blue of a warning all but disappears on a dark one. A
+// text too close to its background moves towards white, or towards black on a light band, only as far
+// as it needs to, so it keeps its hue. A light window is left exactly as the colours were sent.
+static QColor readableText(const QColor &text, const QColor &background, const QPalette &palette)
+{
+    if (palette.color(QPalette::Base).lightness() >= 128) return text;
+
+    const int behind = qGray(background.rgb());
+    const int towards = behind < 128 ? 255 : 0;
+
+    QColor color(text);
+    for (int step = 1; step <= 10 && qAbs(qGray(color.rgb()) - behind) < MIN_TEXT_CONTRAST; ++step)
+    {
+        color = QColor(text.red() + ((towards - text.red()) * step / 10),
+            text.green() + ((towards - text.green()) * step / 10),
+            text.blue() + ((towards - text.blue()) * step / 10));
+    }
+    return color;
+}
+
 // A field as one row's worth of text. Nothing is cut here: a column is resizable, so how much of a
 // field is visible is the width the user gave it, and there is no length at which the rest of the
 // value stops being theirs to look at. This only flattens - a row is one line of font height, and
@@ -137,9 +161,13 @@ void LogDelegate::customDrawDisplay(QPainter *painter, const QStyleOptionViewIte
         // single cell. The bold runs below come from whatever is drawn, so they always sit under
         // the glyphs they belong to.
         painter->fillRect(rect, HIGHLIGHT_BG_COLOR);
-        painter->setPen(option.palette.color(cg, QPalette::Text));
+        painter->setPen(readableText(option.palette.color(cg, QPalette::Text), HIGHLIGHT_BG_COLOR,
+            option.palette));
     } else {
-        painter->setPen(option.palette.color(cg, QPalette::Text));
+        const QVariant bgColor = index.data(Qt::BackgroundRole);
+        painter->setPen(readableText(option.palette.color(cg, QPalette::Text),
+            bgColor.isValid() ? bgColor.value<QBrush>().color() : option.palette.color(cg, QPalette::Base),
+            option.palette));
     }
 
     // The font from the option, not the one the view left on the painter: the alt columns are

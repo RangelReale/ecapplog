@@ -55,8 +55,8 @@ int matchBalanced(const QString &text, int start)
 // Is this value worth a tab of its own? Valid JSON is not the same question.
 //
 // An empty {} or [] parses fine but a tab showing "{}" tells nobody anything, and stray empty
-// braces in prose are common enough to matter. (QJsonDocument::isEmpty() is no help - in Qt5
-// it only repeats isNull() - so the container has to be asked directly.)
+// braces in prose are common enough to matter. (QJsonDocument::isEmpty() is no help - it
+// only repeats isNull() - so the container has to be asked directly.)
 //
 // Arrays need a stricter test still, because bracketed numbers are everywhere in log output
 // and every one of them is a valid array: `DownloadFileToMemory[11]` would otherwise get a
@@ -70,7 +70,7 @@ bool isTabWorthy(const QJsonDocument &doc)
 		const QJsonArray arr = doc.array();
 		if (arr.isEmpty()) return false;
 
-		// at() rather than a range-for: Qt5's iterator hands out QJsonValueRef
+		// at() rather than a range-for: the iterator hands out QJsonValueRef
 		for (int i = 0; i < arr.size(); i++)
 			if (!arr.at(i).isObject()) return false;
 

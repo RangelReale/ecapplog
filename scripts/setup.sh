@@ -3,26 +3,23 @@
 # named by the QT_ROOT environment variable, for a Qt folder that several projects share, or else
 # into .qt/ at the repository root. Requires uv (https://docs.astral.sh/uv/).
 #
-# The macOS Qt is Intel-only: no Apple Silicon build of 5.15 was ever published. It serves to check
-# a change; the released Apple Silicon package is built against Homebrew's qt@5 (preset macos-release).
-#
 # Keep the version the same here, in setup.ps1 and in CMakePresets.json.
 
 set -eu
 
-QT_VERSION=5.15.2
+QT_VERSION=6.10.3
 
 case "$(uname -s)" in
-    Darwin) QT_HOST=mac;   QT_ARCH=clang_64; QT_ARCHIVES="qtbase qtsvg qttools" ;;
-    Linux)  QT_HOST=linux; QT_ARCH=gcc_64;   QT_ARCHIVES="qtbase qtsvg icu" ;;
+    Darwin) QT_HOST=mac;   QT_ARCH=clang_64;     QT_ARCH_DIR=macos;  QT_ARCHIVES="qtbase qtsvg" ;;
+    Linux)  QT_HOST=linux; QT_ARCH=linux_gcc_64; QT_ARCH_DIR=gcc_64; QT_ARCHIVES="qtbase qtsvg icu" ;;
     *) echo "this script is for macOS and Linux; use scripts/setup.ps1 on Windows" >&2; exit 1 ;;
 esac
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 QT_INSTALL_ROOT=${QT_ROOT:-$ROOT/.qt}
-QT_DIR="$QT_INSTALL_ROOT/$QT_VERSION/$QT_ARCH"
+QT_DIR="$QT_INSTALL_ROOT/$QT_VERSION/$QT_ARCH_DIR"
 
-if [ -d "$QT_DIR/lib/cmake/Qt5Widgets" ]; then
+if [ -d "$QT_DIR/lib/cmake/Qt6Widgets" ] && [ -d "$QT_DIR/lib/cmake/Qt6Svg" ]; then
     echo "Qt $QT_VERSION already installed at $QT_DIR"
     exit 0
 fi

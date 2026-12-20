@@ -14,6 +14,7 @@ add_custom_target(release-check
 # USES_TERMINAL so the script's confirmation prompt is actually visible and answerable.
 add_custom_target(release
     COMMAND "${CMAKE_CPACK_COMMAND}"
+            -C $<CONFIG>
             --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake"
             -B "${CMAKE_BINARY_DIR}"
     COMMAND "${CMAKE_SOURCE_DIR}/scripts/release-mac.sh"
