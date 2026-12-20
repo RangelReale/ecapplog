@@ -6,3 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 Versions up to 1.5.1 are described in the
 [GitHub releases](https://github.com/RangelReale/ecapplog/releases).
+
+## [1.5.2] - 2026-12-20
+
+### Fixed
+
+- The Windows installer now includes the Visual C++ runtime, so ECAppLog starts on PCs that do not have it installed.
