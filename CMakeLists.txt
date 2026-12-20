@@ -19,6 +19,18 @@ SET (LIBRARY_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
 LINK_DIRECTORIES(${LIBRARY_OUTPUT_PATH})
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules")
 
+# What only one platform needs lives in that platform's folder, as files of the same names. Keep it
+# there rather than in if() blocks here: CI decides which platforms a pull request has to build from
+# the files it changes, and it cannot see inside a shared one.
+if(WIN32)
+    set(ECAPPLOG_PLATFORM windows)
+elseif(APPLE)
+    set(ECAPPLOG_PLATFORM macos)
+else()
+    set(ECAPPLOG_PLATFORM linux)
+endif()
+set(ECAPPLOG_PLATFORM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/platform/${ECAPPLOG_PLATFORM}")
+
 if(CMAKE_VERSION VERSION_LESS "3.7.0")
     set(CMAKE_INCLUDE_CURRENT_DIR ON)
 endif()
@@ -37,21 +49,7 @@ option(ECAPPLOG_BUILD_CONSOLE_EXE "Build console exe debug version" OFF)
 option(ECAPPLOG_WITH_DEBUG_MENUS "Enable debug menus" OFF)
 
 if(APPLE)
-    option(ECAPPLOG_DISABLE_XCODE_CODESIGNING "Disable codesigning in XCode" OFF)
-    option(ECAPPLOG_NOTARIZE "Notarize and staple the package (needs network + credentials)" OFF)
-
-    # A "Developer ID Application" identity is required to distribute outside the App Store.
-    # List available ones with: security find-identity -v -p codesigning
-    # Accepts either the full name or the SHA-1 hash.
-    SET(ECAPPLOG_XCODE_CODE_SIGN_IDENTITY CACHE STRING "Deprecated alias for ECAPPLOG_MAC_SIGN_IDENTITY")
-    set(ECAPPLOG_MAC_SIGN_IDENTITY "${ECAPPLOG_XCODE_CODE_SIGN_IDENTITY}" CACHE STRING
-        "Developer ID Application identity (name or SHA-1 hash)")
-
-    # Created once with:
-    #   xcrun notarytool store-credentials "ecapplog-notary" \
-    #       --apple-id <email> --team-id <TEAMID> --password <app-specific-password>
-    set(ECAPPLOG_NOTARY_PROFILE "ecapplog-notary" CACHE STRING
-        "notarytool keychain profile name")
+    include("${ECAPPLOG_PLATFORM_DIR}/Options.cmake")
 endif()
 
 #
@@ -118,128 +116,15 @@ set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 set(CPACK_PACKAGE_CONTACT "${AUTHOR_NAME} <${AUTHOR_EMAIL}>")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY ${PROJECT_NAME})
-if (NOT APPLE)
-    set(CPACK_COMPONENTS_ALL Main)
-    set(CPACK_COMPONENT_main_REQUIRED ON)
-endif()
-
-if (UNIX AND NOT APPLE)
-    set(CPACK_GENERATOR "DEB;RPM")
-
-    set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
-    set(CPACK_DEBIAN_PACKAGE_HOMEPAGE ${APP_URL})
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-
-    set(CPACK_RPM_FILE_NAME "RPM-DEFAULT")
-    set(CPACK_RPM_PACKAGE_URL ${APP_URL})
-endif()
-
-if (WIN32)
-    set(CPACK_GENERATOR "NSIS")
-
-    set(CPACK_NSIS_PACKAGE_NAME ${APP_NAME})
-    set(CPACK_NSIS_DISPLAY_NAME ${APP_NAME})
-    set(CPACK_NSIS_URL_INFO_ABOUT ${APP_URL})
-    set(CPACK_NSIS_INSTALLED_ICON_NAME "bin\\\\ecapplog.exe")
-    set(CPACK_NSIS_MUI_ICON "${CMAKE_CURRENT_SOURCE_DIR}/src/resources/ecapplog.ico")
-    set(CPACK_NSIS_CREATE_ICONS_EXTRA
-        "CreateShortCut '$SMPROGRAMS\\\\$STARTMENU_FOLDER\\\\${APP_NAME}.lnk' '$INSTDIR\\\\bin\\\\${APP_NAME}.exe'")
-    set(CPACK_NSIS_DELETE_ICONS_EXTRA
-        "Delete '$SMPROGRAMS\\\\$START_MENU\\\\${APP_NAME}.lnk'")
-endif()
-
-if (APPLE)
-    set(CPACK_GENERATOR "DragNDrop")
-
-    set(CPACK_DMG_VOLUME_NAME ${APP_NAME})
-
-    # Default would be "ECAppLog-1.0.6-Darwin.dmg", which tells a downloader nothing about which
-    # Mac it runs on. The bundled Qt is single-architecture, so name the artifact accordingly.
-    if(CMAKE_OSX_ARCHITECTURES)
-        string(REPLACE ";" "-" _pkg_arch "${CMAKE_OSX_ARCHITECTURES}")
-    else()
-        set(_pkg_arch "${CMAKE_SYSTEM_PROCESSOR}")
-    endif()
-    set(CPACK_PACKAGE_FILE_NAME
-        "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-macOS-${_pkg_arch}")
-    set(CPACK_PRE_BUILD_SCRIPTS ${CMAKE_SOURCE_DIR}/cmake/modules/SignMacApplications.cmake)
-    set(CPACK_POST_BUILD_SCRIPTS ${CMAKE_SOURCE_DIR}/cmake/modules/NotarizeMacPackage.cmake)
-
-    # The pre/post build scripts run in a separate CMake process that only inherits CPACK_* vars.
-    set(CPACK_MAC_SIGN_IDENTITY "${ECAPPLOG_MAC_SIGN_IDENTITY}")
-    set(CPACK_MAC_NOTARIZE "${ECAPPLOG_NOTARIZE}")
-    set(CPACK_MAC_NOTARY_PROFILE "${ECAPPLOG_NOTARY_PROFILE}")
-endif()
+include("${ECAPPLOG_PLATFORM_DIR}/Package.cmake")
 
 include(CPack)
 
 #
 # Release targets (make release / make release-check)
 #
-if (APPLE)
-    # "make release-check" verifies an already-packaged DMG without publishing anything.
-    add_custom_target(release-check
-        COMMAND "${CMAKE_SOURCE_DIR}/scripts/release-mac.sh"
-                --build-dir "${CMAKE_BINARY_DIR}"
-                --version "${PROJECT_VERSION}"
-                --verify-only
-        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-        USES_TERMINAL
-        COMMENT "Verifying the macOS package is signed, notarized and stapled"
-        VERBATIM)
-
-    # "make release" builds, packages, verifies, tags and uploads to GitHub Releases.
-    # USES_TERMINAL so the script's confirmation prompt is actually visible and answerable.
-    add_custom_target(release
-        COMMAND "${CMAKE_CPACK_COMMAND}"
-                --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake"
-                -B "${CMAKE_BINARY_DIR}"
-        COMMAND "${CMAKE_SOURCE_DIR}/scripts/release-mac.sh"
-                --build-dir "${CMAKE_BINARY_DIR}"
-                --version "${PROJECT_VERSION}"
-        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-        USES_TERMINAL
-        COMMENT "Packaging and publishing the macOS release"
-        VERBATIM)
-    # Depend on the app rather than shelling out to a nested build of this same tree.
-    add_dependencies(release ecapplog)
-endif()
-
-if (WIN32)
-    # PowerShell 7 if it is installed, otherwise the Windows PowerShell that ships with the OS.
-    find_program(ECAPPLOG_POWERSHELL NAMES pwsh powershell)
-    if (NOT ECAPPLOG_POWERSHELL)
-        message(WARNING "Neither pwsh nor powershell was found; the release targets are unavailable")
-    else()
-        set(_release_win
-            "${ECAPPLOG_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
-            -File "${CMAKE_SOURCE_DIR}/scripts/release-win.ps1"
-            -BuildDir "${CMAKE_BINARY_DIR}"
-            -Version "${PROJECT_VERSION}")
-
-        # "release-check" verifies an already-packaged installer without publishing anything.
-        add_custom_target(release-check
-            COMMAND ${_release_win} -VerifyOnly
-            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-            USES_TERMINAL
-            COMMENT "Verifying the Windows installer payload is complete and correctly versioned"
-            VERBATIM)
-
-        # "release" packages, verifies and uploads to GitHub Releases.
-        # USES_TERMINAL so the script's confirmation prompt is actually visible and answerable.
-        add_custom_target(release
-            COMMAND "${CMAKE_CPACK_COMMAND}"
-                    -C $<CONFIG>
-                    --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake"
-                    -B "${CMAKE_BINARY_DIR}"
-            COMMAND ${_release_win}
-            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-            USES_TERMINAL
-            COMMENT "Packaging and publishing the Windows release"
-            VERBATIM)
-        # Depend on the app rather than shelling out to a nested build of this same tree.
-        add_dependencies(release ecapplog)
-    endif()
+if (WIN32 OR APPLE)
+    include("${ECAPPLOG_PLATFORM_DIR}/Release.cmake")
 endif()
 
 endif()
